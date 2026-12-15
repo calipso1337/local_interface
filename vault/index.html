@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Склад нарезок</title>
 <meta name="claude:search" content="Хранилище готовых вертикальных роликов и материалов по папкам. Слева дерево папок, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f0ea,#121113);--card:light-dark(#fff,#1d1b1f);--ink:light-dark(#17151a,#f2eff4);--mute:light-dark(#6a6470,#a59eab);--line:light-dark(#e2ddd4,#2c2930);--acc:#9146ff;--acc2:light-dark(#e8ddff,#2d2240);--ok:#1f9d55}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
 header{background:var(--acc);color:#fff;padding:22px max(4vw,16px) 18px}
@@ -44,13 +46,18 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .note{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+.app{display:flex;flex-wrap:wrap;gap:8px}
+.app .btn{background:#fff;color:#3b1d78;border-color:#fff}
+.app .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.btn:disabled{opacity:.6;cursor:progress}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav button{width:auto;flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Склад нарезок</h1>
+  <div class="hrow"><h1>Склад нарезок</h1><div class="app" id="app"></div></div>
   <div class="stats" id="stats"><div><b>—</b>загрузка…</div></div>
 </header>
 <div class="wrap">
@@ -66,6 +73,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         <option value="new">Не опубликованы</option>
         <option value="pub">Опубликованы</option>
       </select>
+      <button class="btn" id="dl" hidden>Скачать папку на компьютер</button>
     </div>
     <p id="crumb">Все папки</p>
     <div class="grid" id="grid"></div>
@@ -74,7 +82,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 <div id="toast" role="status"></div>
 <script>
 {
-  let items = [], folder = "", db = null;
+  let items = [], folder = "", db = null, desk = null, shown = [], loaded = false;
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
@@ -100,6 +108,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       (!st || (st === "pub") === (it.status === "опубликовано")) &&
       (!q || [it.title, it.caption, it.why, it.folder].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
+    shown = list;
     $("crumb").textContent = folder || "Все папки";
     const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
     $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${new Set(items.map(norm)).size}</b>папок</div>`;
@@ -118,7 +127,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         <div class="row">
           ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
           ${it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
-          ${url ? `<a class="btn" href="${esc(url)}">Файл</a>` : ""}
+          ${url ? (desk?.fs ? `<button class="btn" data-save>Скачать</button>` : `<a class="btn" href="${esc(url)}">Файл</a>`) : ""}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
         </div></div></article>`;
     }).join("");
@@ -132,12 +141,118 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const it = items.find(i => i._id === card.dataset.id); if (!it) return;
     const c = e.target.closest("[data-copy]");
     if (c) { try { await navigator.clipboard.writeText(it[c.dataset.copy]); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите текст вручную"); } return; }
+    if (e.target.closest("[data-save]")) { const b = e.target.closest("[data-save]"); b.disabled = true;
+      try { const f = await saveOne(it, baseDir() + "/" + cleanPath(norm(it))); toast("Сохранено"); desk.shell.showItemInFolder(f).catch(() => {}); }
+      catch (er) { toast(fsError(er)); } finally { b.disabled = false; } return; }
     if (e.target.closest("[data-pub]")) {
       if (!db) { toast("База недоступна"); return; }
       const next = it.status === "опубликовано" ? "готово" : "опубликовано";
       try { await db.doc("items/" + it._id).update({ status: next }); } catch { toast("Не удалось сохранить: менять статус может только владелец"); }
     }
   });
+
+  /* ===== Программа для компьютера ===== */
+  const bad = /[<>:"/\\|?*\u0000-\u001f]/g;
+  const cleanName = s => String(s || "").replace(bad, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 80) || "без названия";
+  const cleanPath = f => f.split(" / ").map(cleanName).join("/");
+  const baseDir = () => "~/Downloads/Склад нарезок";
+  const fsError = er => { const m = String(er?.message || er);
+    return m.startsWith("EPERM") ? "Нет доступа к файлам: разрешите его в настройках программы" : "Не удалось сохранить: " + m; };
+  const waiting = () => items.filter(i => i.type === "video" && i.status !== "опубликовано").length;
+
+  async function saveOne(it, dir) {
+    const url = safeUrl(it.url); if (!url) throw new Error("у ролика нет файла");
+    const r = await fetch(url); if (!r.ok) throw new Error("файл не скачался (" + r.status + ")");
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    await desk.fs.mkdir(dir, { recursive: true });
+    const n = it.order != null ? String(it.order).padStart(2, "0") + " " : "";
+    const file = dir + "/" + cleanName(n + (it.title || "ролик")) + ".mp4";
+    await desk.fs.writeFile(file, bytes);
+    return file;
+  }
+
+  async function saveShown() {
+    const vids = shown.filter(i => i.type === "video" && safeUrl(i.url));
+    if (!vids.length) { toast("В этой папке нет роликов"); return; }
+    const b = $("dl"); b.disabled = true;
+    let ok = 0, last = "", err = "";
+    const byDir = {};
+    for (const it of vids) {
+      const dir = baseDir() + "/" + cleanPath(norm(it));
+      b.textContent = `Скачиваю ${ok + 1} из ${vids.length}…`;
+      try { last = await saveOne(it, dir); ok++; (byDir[dir] ||= []).push(it); }
+      catch (er) { err = fsError(er); if (String(er?.message).startsWith("EPERM")) break; }
+    }
+    for (const [dir, list] of Object.entries(byDir)) {
+      const txt = list.map(it => `${it.order ?? ""} ${it.title || ""}\n${it.caption || ""}\n${it.source || ""}\n`).join("\n");
+      await desk.fs.writeFile(dir + "/описания.txt", txt, "utf8").catch(() => {});
+    }
+    b.disabled = false; b.textContent = "Скачать папку на компьютер";
+    toast(ok ? `Сохранено роликов: ${ok} из ${vids.length}` + (err ? ". " + err : "") : err);
+    if (last) desk.shell.showItemInFolder(last).catch(() => {});
+  }
+  $("dl").addEventListener("click", saveShown);
+
+  function drawIcon(size, mono) {
+    const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), k = size / 256;
+    if (!mono) { g.fillStyle = "#9146ff"; g.beginPath(); g.roundRect(0, 0, size, size, 56 * k); g.fill(); }
+    g.fillStyle = mono ? "#000" : "#fff";
+    g.beginPath(); g.roundRect(70 * k, 40 * k, 116 * k, 176 * k, 18 * k); g.fill();          // вертикальный кадр
+    g.fillStyle = mono ? "rgba(0,0,0,0)" : "#9146ff";
+    if (mono) g.globalCompositeOperation = "destination-out";
+    g.beginPath(); g.moveTo(108 * k, 92 * k); g.lineTo(108 * k, 164 * k); g.lineTo(166 * k, 128 * k); g.closePath(); g.fill(); // кнопка «пуск»
+    return c.toDataURL("image/png");
+  }
+
+  const SEEN = "sklad-seen-ids";
+  async function appUpdate() {
+    if (!desk?.fs) return;
+    const w = waiting();
+    desk.app.dock.setBadge(w ? String(w) : "").catch(() => {});
+    const perm = await desk.permissions.state().catch(() => ({}));
+    if (perm["menu-bar"] === "granted") {
+      desk.tray.set({ icon: drawIcon(64, true), title: w ? String(w) : "", toolTip: `Ждут публикации: ${w}`,
+        menu: [{ label: "Открыть склад", click: () => desk.window.show() }, { label: `Ждут публикации: ${w}`, enabled: false }] }).catch(() => {});
+    }
+    if (!loaded) return;
+    // уведомление о новых роликах (сравнение с прошлым запуском)
+    const ids = items.filter(i => i.type === "video").map(i => i._id);
+    let seen = null; try { seen = JSON.parse(localStorage.getItem(SEEN)); } catch {}
+    if (Array.isArray(seen)) {
+      const fresh = items.filter(i => i.type === "video" && !seen.includes(i._id));
+      if (fresh.length && perm.notifications === "granted")
+        desk.notification.show({ body: fresh.length === 1 ? `Новая нарезка: ${fresh[0].title || ""}` : `Новых нарезок: ${fresh.length}` }).catch(() => {});
+    }
+    try { localStorage.setItem(SEEN, JSON.stringify(ids)); } catch {}
+    const nb = $("notif");
+    if (nb) nb.hidden = perm.notifications === "granted" && perm["menu-bar"] === "granted";
+  }
+
+  async function appInit() {
+    desk = await window.claude?.use?.("desktop");
+    const box = $("app");
+    if (desk?.fs) {                                   // открыто как программа
+      desk.app.dock.setIcon(drawIcon(256)).catch(() => {});
+      $("dl").hidden = false;
+      box.innerHTML = `<button class="btn ghost" id="notif" hidden>Включить уведомления</button>`;
+      $("notif").onclick = async () => {
+        const r = await desk.permissions.request(["notifications", "menu-bar"]).catch(() => null);
+        if (r && (r.notifications === "denied" || r["menu-bar"] === "denied")) desk.permissions.manage().catch(() => {});
+        appUpdate();
+      };
+      render(); appUpdate();
+      return;
+    }
+    const offer = async st => {
+      if (st === "opened" || st === "cancelled") return;
+      const open = st === "installed" && desk.install.open;
+      if (!open && st !== "available") { box.innerHTML = ""; return; }
+      box.innerHTML = `<button class="btn" id="inst">${open ? "Открыть программу" : "Установить на компьютер"}</button>`;
+      $("inst").onclick = () => desk.install[open ? "open" : "request"]().then(offer, () => toast("Не получилось — попробуйте из меню страницы"));
+    };
+    if (desk?.install) offer(await desk.install.state().catch(() => "unavailable"));
+  }
+  appInit();
 
   tree(); render();
   $("stats").innerHTML = "<div><b>—</b>загрузка…</div>";
@@ -148,7 +263,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     db.collection("items").onSnapshot(snap => {
       clearTimeout(timer);
       items = snap.docs.map(d => ({ ...d.data(), _id: d.id }));
-      tree(); render();
+      loaded = true;
+      tree(); render(); appUpdate();
     }, () => { clearTimeout(timer); $("stats").innerHTML = "<div><b>!</b>ошибка загрузки базы</div>"; });
   })();
 }
