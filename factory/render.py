@@ -142,9 +142,26 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 # ---------- видео ----------
+def banner_blur(rects, src_w: int, src_h: int) -> str:
+    """Цепочка фильтров: каждое место баннера сильно размывается (пикселизация + размытие), выход — [src]."""
+    ev = lambda v: max(2, int(v) // 2 * 2)
+    parts, cur = [], "0:v"
+    for i, (x, y, w, h) in enumerate(rects):
+        X, Y = ev(x * src_w), ev(y * src_h)
+        Wd, Hd = ev(min(w * src_w, src_w - X)), ev(min(h * src_h, src_h - Y))
+        r = max(1, min(Wd, Hd) // 4 - 1)  # у цвета (yuv420) радиус вдвое меньше
+        parts.append(f"[{cur}]split=2[bm{i}][bc{i}];"
+                     f"[bc{i}]crop={Wd}:{Hd}:{X}:{Y},scale={max(2, Wd // 24)}:{max(2, Hd // 24)}:flags=area,"
+                     f"scale={Wd}:{Hd}:flags=bilinear,boxblur={min(r, 30)}:3[bb{i}];"
+                     f"[bm{i}][bb{i}]overlay={X}:{Y}[bo{i}];")
+        cur = f"bo{i}"
+    return "".join(parts).rsplit(f"[{cur}];", 1)[0] + "[src];"
+
+
 def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int, src_h: int,
-           title: str, subs, out: Path):
-    """cam/face — доли кадра. mode: split (вебка+игра) или fullcam."""
+           title: str, subs, out: Path, blur=None):
+    """cam/face — доли кадра. mode: split (вебка+игра) или fullcam.
+    blur — места рекламных баннеров канала (доли кадра [x, y, w, h]), замазываются до любой обрезки."""
     ev = lambda v: int(v) // 2 * 2
     if mode == "split" and cam:
         cx, cy, cw, ch = cam[0] * src_w, cam[1] * src_h, cam[2] * src_w, cam[3] * src_h
@@ -181,6 +198,8 @@ def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int
         x = min(max(0, fxc - cw / 2), src_w - cw)
         vf = (f"[0:v]crop={ev(cw)}:{ev(src_h)}:{ev(x)}:0,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1,fps={config.FPS}")
         title_y, sub_y = 330, int(H * 0.72)
+    if blur:
+        vf = banner_blur(blur, src_w, src_h) + vf.replace("[0:v]", "[src]", 1)
     ass = out.with_suffix(".ass")
     write_ass(ass, title, subs, dur, title_y, sub_y)
     vf += f",ass={ass}:fontsdir={config.FONTS}[v]"

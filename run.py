@@ -75,6 +75,7 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
         [{k: v for k, v in c.items() if k != "text"} for c in cands[:60]], ensure_ascii=False, indent=1))
     log(f"     кандидатов: {len(cands)}")
     if mode == "plan":
+        banner_sheet(video.parse_playlist(m3u8), length, work)
         write_plan(work, channel, vod, cands, tr)
         log(f"  план для выбора моментов: {work / 'plan.md'}")
         return "plan"
@@ -179,10 +180,34 @@ def make_one(c, n, pl, lay, work, out_dir):
     ml = layout.moment_layout(frames, lay)
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
-    render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out)
+    render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
+                  blur=lay.get("blur"))
     shutil.rmtree(tmp, ignore_errors=True)
     return {"n": n, "start": c["start"], "end": c["end"], "title": title, "dur": dur,
             "why": c["why"], "kind": c["kind"], "mode": mode, "quote": text[:160]}
+
+
+def banner_sheet(pl, length, work):
+    """6 полных кадров записи с сеткой в долях кадра (frames.jpg) — найти рекламные баннеры
+    и вписать их в layout.json → КАНАЛ → blur: [[x, y, w, h], ...] (доли кадра)."""
+    tiles = []
+    for i, k in enumerate((0.1, 0.25, 0.4, 0.55, 0.7, 0.9)):
+        try:
+            p, off = video.cut_piece(pl, length * k, length * k + 1, work / f"bprobe{i}")
+        except Exception as e:  # кадр не скачался — обойдёмся остальными
+            log(f"     кадр для баннеров {i}: {e}")
+            continue
+        f = work / f"bframe{i}.png"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{off:.2f}", "-i", str(p),
+                        "-frames:v", "1", "-vf", "scale=960:540,drawgrid=w=iw/10:h=ih/10:c=red@0.5", str(f)])
+        if f.exists():
+            tiles.append(f)
+    if len(tiles) >= 2:
+        n = len(tiles) // 2 * 2
+        ins = sum((["-i", str(t)] for t in tiles[:n]), [])
+        fc = "".join(f"[{i}]" for i in range(n)) + f"xstack=inputs={n}:grid=2x{n // 2}"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *ins, "-filter_complex", fc,
+                        "-q:v", "3", str(work / "frames.jpg")])
 
 
 def write_plan(work, channel, vod, cands, tr, n=30):
