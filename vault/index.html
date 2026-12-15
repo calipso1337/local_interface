@@ -145,7 +145,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
   const KINDS = { video: "Ролик", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа" };
-  const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1600); };
+  const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), Math.min(5000, 1200 + t.length * 45)); };
 
   const PALETTE = ["#ff7a45", "#14a89a", "#9146ff", "#e8a317", "#e8457a", "#3b82f6"];
   const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c); };
@@ -263,7 +263,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       const isPub = it.status === "опубликовано", kind = KINDS[it.type] || "Материал";
       const isLink = it.type === "link" || (url && url.startsWith("https://"));
       const fileBtn = !url ? "" : isLink ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Открыть сайт</a>`
-        : desk?.fs ? `<button class="btn" data-save>Скачать</button>`
+        : (desk?.fs || dls) ? `<button class="btn" data-save>Скачать</button>`
         : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener"${it.type === "video" ? "" : ` download="${esc(it.fileName || "")}"`}>${it.type === "video" ? "Файл" : "Открыть файл"}</a>`;
       return `<article class="card ${it.type === "note" ? "note" : ""}" data-id="${esc(it._id)}">${media}<div class="body">
         ${it.type !== "video" ? `<span class="tag kind">${esc(kind)}${it.fileName ? " · " + esc(it.fileName) : ""}</span>` : ""}
@@ -315,9 +315,15 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const it = items.find(i => i._id === card.dataset.id); if (!it) return;
     const c = e.target.closest("[data-copy]");
     if (c) { try { await navigator.clipboard.writeText(it[c.dataset.copy]); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите текст вручную"); } return; }
-    if (e.target.closest("[data-save]")) { const b = e.target.closest("[data-save]"); b.disabled = true;
-      try { const f = await saveOne(it, baseDir() + "/" + cleanPath(norm(it))); toast("Сохранено"); desk.shell.showItemInFolder(f).catch(() => {}); }
-      catch (er) { toast(fsError(er)); } finally { b.disabled = false; } return; }
+    if (e.target.closest("[data-save]")) { const b = e.target.closest("[data-save]"); b.disabled = true; const label = b.textContent;
+      try {
+        if (desk?.fs) {
+          try { const f = await saveOne(it, baseDir() + "/" + cleanPath(norm(it))); toast("Сохранено в «Загрузки/Рабочая база»"); desk.shell.showItemInFolder(f).catch(() => {}); return; }
+          catch (er) { if (!dls) { toast(fsError(er)); return; } }   // нет доступа к диску — сохраняем через окно браузера
+        }
+        b.textContent = "Готовлю файл…";
+        await browserSave(it);
+      } finally { b.disabled = false; b.textContent = label; } return; }
     if (e.target.closest("[data-pub]")) {
       if (!db) { toast("База недоступна"); return; }
       const next = it.status === "опубликовано" ? "готово" : "опубликовано";
@@ -343,6 +349,25 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const file = dir + "/" + (it.type === "video" ? cleanName(n + (it.title || "ролик")) + ".mp4" : cleanName(it.fileName || it.title || "файл"));
     await desk.fs.writeFile(file, bytes);
     return file;
+  }
+
+  // Сохранение через Claude (браузер, окно Claude, телефон): спрашивает подтверждение и кладёт файл в «Загрузки»
+  let dls = null;
+  (async () => { dls = await window.claude?.use?.("downloads"); if (dls) render(); })();
+  const fileNameOf = it => it.type === "video" ? cleanName(it.title || "ролик") + ".mp4" : cleanName(it.fileName || it.title || "файл");
+  async function browserSave(it) {
+    if (!dls) { toast("Сохранение недоступно здесь — откройте базу в приложении Claude или в браузере на компьютере"); return; }
+    const url = safeUrl(it.url);
+    let blob;
+    try { const r = await fetch(url); if (!r.ok) throw 0; blob = await r.blob(); }
+    catch { toast("Файл не скачался — проверьте интернет и попробуйте ещё раз"); return; }
+    try { await dls.save({ filename: fileNameOf(it), data: blob }); toast("Файл сохранён в «Загрузки»"); }
+    catch (er) {
+      const m = { declined: "Сохранение отменено", rate_limited: "Подождите пару секунд и нажмите ещё раз",
+        rejected_extension: "Такой тип файла здесь сохранить нельзя", host_unavailable: "Это приложение не умеет сохранять файлы — откройте базу в браузере или на компьютере",
+        too_large: "Файл слишком большой для сохранения здесь" }[er?.code];
+      toast(m || "Не удалось сохранить файл");
+    }
   }
 
   async function saveShown() {
