@@ -117,7 +117,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       const url = safeUrl(it.url), src = safeUrl(it.source);
       const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
       const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
-        src ? `<a href="${esc(src)}">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
+        src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
       const isPub = it.status === "опубликовано";
       return `<article class="card ${it.type === "video" ? "" : "note"}" data-id="${esc(it._id)}">${media}<div class="body">
         <h3>${esc(it.title)}</h3>
@@ -127,7 +127,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         <div class="row">
           ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
           ${it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
-          ${url ? (desk?.fs ? `<button class="btn" data-save>Скачать</button>` : `<a class="btn" href="${esc(url)}">Файл</a>`) : ""}
+          ${url ? (desk?.fs ? `<button class="btn" data-save>Скачать</button>` : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Файл</a>`) : ""}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
         </div></div></article>`;
     }).join("");
