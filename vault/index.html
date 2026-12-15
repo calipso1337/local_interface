@@ -63,6 +63,9 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:0 0 16px;font-size:15px}
 .crumb button{font:inherit;border:0;background:none;color:var(--mute);cursor:pointer;padding:6px 8px;border-radius:8px;min-height:36px}
 .crumb button:hover{color:var(--ink);background:var(--acc2)}
+.crumb .back{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:600;border:1px solid var(--line);background:var(--card);padding:6px 12px 6px 10px;margin-inline-end:8px;min-height:40px}
+.crumb .back:hover{border-color:var(--acc);background:var(--card)}
+.crumb .back kbd{font:inherit;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px}
 .crumb b{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;padding:0 8px;width:100%}
 .crumb i{color:var(--mute);font-style:normal}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:28px}
@@ -112,7 +115,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       </select>
       <button class="btn" id="dl" hidden>Скачать папку на компьютер</button>
     </div>
-    <nav class="crumb" id="crumb" aria-label="Путь"></nav>
+    <div class="crumb" id="crumb" role="navigation" aria-label="Путь"></div>
     <div id="home"></div>
     <div class="grid" id="grid"></div>
   </main>
@@ -189,7 +192,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   function crumbs() {
     const parts = folder ? folder.split(" / ") : [];
     $("crumb").innerHTML = !parts.length ? `<b>Главная</b>` :
-      `<button data-f="">Главная</button>` + parts.slice(0, -1).map((p, i) => `<i>›</i><button data-f="${esc(parts.slice(0, i + 1).join(" / "))}">${esc(p)}</button>`).join("")
+      `<button class="back" data-f="${esc(parts.slice(0, -1).join(" / "))}" title="Назад (Esc)" aria-label="Назад, в ${esc(parts.length > 1 ? parts[parts.length - 2] : "Главная")}">← Назад <kbd>Esc</kbd></button>`
+      + `<button data-f="">Главная</button>` + parts.slice(0, -1).map((p, i) => `<i>›</i><button data-f="${esc(parts.slice(0, i + 1).join(" / "))}">${esc(p)}</button>`).join("")
       + `<b>${esc(parts[parts.length - 1])}</b>`;
   }
 
@@ -267,6 +271,14 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     else window.scrollTo({ top: 0 }); };
   $("crumb").addEventListener("click", go);
   $("home").addEventListener("click", go);
+  // Назад: на уровень выше. Esc делает то же (сначала очищает поиск, если в нём что-то есть)
+  const up = () => { folder = folder.includes(" / ") ? folder.slice(0, folder.lastIndexOf(" / ")) : ""; tree(); render(); window.scrollTo({ top: 0 }); };
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement) return;
+    if ($("q").value || $("st").value) { $("q").value = ""; $("st").value = ""; render(); e.preventDefault(); return; }
+    if (e.target.closest?.("select")) return;
+    if (folder) { up(); e.preventDefault(); }
+  });
   $("q").addEventListener("input", render);
   $("st").addEventListener("change", render);
   $("grid").addEventListener("click", async e => {
