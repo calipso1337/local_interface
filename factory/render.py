@@ -143,23 +143,70 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 # ---------- видео ----------
 def banner_blur(rects, src_w: int, src_h: int) -> str:
-    """Цепочка фильтров: каждое место баннера сильно размывается (пикселизация + размытие), выход — [src]."""
+    """Цепочка фильтров: каждое место баннера сильно размывается (пикселизация + размытие), выход — [src].
+    rects: [x, y, w, h] (доли кадра, всё время) или {"rect": [...], "t": [от, до]} (только в эти секунды)."""
     ev = lambda v: max(2, int(v) // 2 * 2)
     parts, cur = [], "0:v"
-    for i, (x, y, w, h) in enumerate(rects):
+    for i, item in enumerate(rects):
+        (x, y, w, h), when = (item["rect"], item.get("t")) if isinstance(item, dict) else (item, None)
         X, Y = ev(x * src_w), ev(y * src_h)
         Wd, Hd = ev(min(w * src_w, src_w - X)), ev(min(h * src_h, src_h - Y))
         r = max(1, min(Wd, Hd) // 4 - 1)  # у цвета (yuv420) радиус вдвое меньше
+        en = f":enable='between(t,{when[0]:.2f},{when[1]:.2f})'" if when else ""
         parts.append(f"[{cur}]split=2[bm{i}][bc{i}];"
                      f"[bc{i}]crop={Wd}:{Hd}:{X}:{Y},scale={max(2, Wd // 24)}:{max(2, Hd // 24)}:flags=area,"
                      f"scale={Wd}:{Hd}:flags=bilinear,boxblur={min(r, 30)}:3[bb{i}];"
-                     f"[bm{i}][bb{i}]overlay={X}:{Y}[bo{i}];")
+                     f"[bm{i}][bb{i}]overlay={X}:{Y}{en}[bo{i}];")
         cur = f"bo{i}"
     return "".join(parts).rsplit(f"[{cur}];", 1)[0] + "[src];"
 
 
+def find_logos(src: Path, start: float, dur: float, templates, src_w: int, src_h: int,
+               fps: float = 4, thr: float = 0.62) -> list[dict]:
+    """Ищет логотипы-образцы (templates/*.png, сняты с кадра 1080p) в каждом 1/fps с ролика.
+    Возвращает места для banner_blur с временем: {"rect": [...], "t": [от, до]} (секунды от начала ролика)."""
+    import cv2
+    import numpy as np
+    k = 0.5                                     # ищем на половинном размере — быстрее
+    fw, fh = int(src_w * k) // 2 * 2, int(src_h * k) // 2 * 2
+    tpls = []
+    for t in templates:
+        im = cv2.imread(str(config.ROOT / t))
+        if im is not None:
+            sc = k * src_h / 1080
+            tpls.append(cv2.resize(im, (max(4, int(im.shape[1] * sc)), max(4, int(im.shape[0] * sc))),
+                                   interpolation=cv2.INTER_AREA))
+    if not tpls:
+        return []
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
+                          "-i", str(src), "-vf", f"fps={fps},scale={fw}:{fh}", "-f", "rawvideo",
+                          "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
+    n = len(raw) // (fw * fh * 3)
+    frames = np.frombuffer(raw[:n * fw * fh * 3], np.uint8).reshape(n, fh, fw, 3)
+    hits = []                                   # (время, x, y, w, h) в пикселях половинного кадра
+    for i, fr in enumerate(frames):
+        for tp in tpls:
+            res = cv2.matchTemplate(fr, tp, cv2.TM_CCOEFF_NORMED)
+            _, mx, _, (x, y) = cv2.minMaxLoc(res)
+            if mx >= thr:
+                hits.append((i / fps, x, y, tp.shape[1], tp.shape[0]))
+    out = []
+    for t, x, y, w, h in hits:                  # склеиваем (паузы до 6 с — логотип мигает) соседние попадания в одном месте
+        g = out[-1] if out else None
+        if g and t - g["_t1"] <= 6 and abs(x - g["_x"]) < 25 and abs(y - g["_y"]) < 25:
+            g["_t1"] = t
+            continue
+        out.append({"_t0": t, "_t1": t, "_x": x, "_y": y, "_w": w, "_h": h})
+    res = []
+    for g in out:
+        px, py = g["_w"] * 0.15, g["_h"] * 0.6   # запас вокруг логотипа
+        res.append({"rect": [(g["_x"] - px) / fw, (g["_y"] - py) / fh, (g["_w"] + 2 * px) / fw, (g["_h"] + 2 * py) / fh],
+                    "t": [max(0, g["_t0"] - 1.5), g["_t1"] + 1.5]})  # логотип въезжает/уезжает анимацией
+    return res
+
+
 def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int, src_h: int,
-           title: str, subs, out: Path, blur=None):
+           title: str, subs, out: Path, blur=None, logos=None):
     """cam/face — доли кадра. mode: split (вебка+игра) или fullcam.
     blur — места рекламных баннеров канала (доли кадра [x, y, w, h]), замазываются до любой обрезки."""
     ev = lambda v: int(v) // 2 * 2
@@ -198,6 +245,12 @@ def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int
         x = min(max(0, fxc - cw / 2), src_w - cw)
         vf = (f"[0:v]crop={ev(cw)}:{ev(src_h)}:{ev(x)}:0,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1,fps={config.FPS}")
         title_y, sub_y = 330, int(H * 0.72)
+    blur = list(blur or [])
+    if logos:
+        found = find_logos(src, start, dur, logos, src_w, src_h)
+        if found:
+            print(f"      логотипы замазаны: {[(round(f['t'][0], 1), round(f['t'][1], 1)) for f in found]}", flush=True)
+        blur += found
     if blur:
         vf = banner_blur(blur, src_w, src_h) + vf.replace("[0:v]", "[src]", 1)
     ass = out.with_suffix(".ass")

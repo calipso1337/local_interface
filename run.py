@@ -181,7 +181,7 @@ def make_one(c, n, pl, lay, work, out_dir):
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
     render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
-                  blur=lay.get("blur"))
+                  blur=lay.get("blur"), logos=lay.get("logos"))
     shutil.rmtree(tmp, ignore_errors=True)
     return {"n": n, "start": c["start"], "end": c["end"], "title": title, "dur": dur,
             "why": c["why"], "kind": c["kind"], "mode": mode, "quote": text[:160]}
