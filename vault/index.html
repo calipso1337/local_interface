@@ -88,14 +88,23 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
   const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1600); };
 
-  function tree() {
-    const counts = {};
+  // Папки: из путей роликов и из записей type:"folder" (пустые папки, порядок через order)
+  const content = () => items.filter(i => i.type !== "folder");
+  function folderPaths() {
+    const counts = {}, ord = {};
     for (const it of items) {
       const parts = String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean);
-      for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(" / "); counts[k] = (counts[k] || 0) + 1; }
+      for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(" / "); counts[k] = (counts[k] || 0) + (it.type === "folder" ? 0 : 1); }
+      if (it.type === "folder") ord[parts.join(" / ")] = it.order;
     }
-    const keys = Object.keys(counts).sort();
-    $("tree").innerHTML = `<button data-f="" class="${folder === "" ? "on" : ""}">Все<span>${items.length}</span></button>` +
+    const key = k => k.split(" / ").map((p, i, a) => { const o = ord[a.slice(0, i + 1).join(" / ")]; return String(o ?? 999).padStart(4, "0") + "\u0000" + p; });
+    const keys = Object.keys(counts).sort((a, b) => { const x = key(a), y = key(b);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = x[i].localeCompare(y[i]); if (c) return c; } return x.length - y.length; });
+    return { counts, keys };
+  }
+  function tree() {
+    const { counts, keys } = folderPaths();
+    $("tree").innerHTML = `<button data-f="" class="${folder === "" ? "on" : ""}">Все<span>${content().length}</span></button>` +
       keys.map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop();
         return `<button data-f="${esc(k)}" class="${folder === k ? "on" : ""}" style="padding-inline-start:${10 + d * 16}px">${esc(name)}<span>${counts[k]}</span></button>`; }).join("");
   }
@@ -104,15 +113,15 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 
   function render() {
     const q = $("q").value.trim().toLowerCase(), st = $("st").value;
-    const list = items.filter(it => (!folder || norm(it) === folder || norm(it).startsWith(folder + " / ")) &&
+    const list = content().filter(it => (!folder || norm(it) === folder || norm(it).startsWith(folder + " / ")) &&
       (!st || (st === "pub") === (it.status === "опубликовано")) &&
       (!q || [it.title, it.caption, it.why, it.folder].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
     shown = list;
     $("crumb").textContent = folder || "Все папки";
     const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
-    $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${new Set(items.map(norm)).size}</b>папок</div>`;
-    if (!list.length) { $("grid").innerHTML = `<div class="empty">${items.length ? "Ничего не найдено" : "Пока пусто. Claude будет складывать сюда готовые ролики и материалы из разных сессий."}</div>`; return; }
+    $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${folderPaths().keys.length}</b>папок</div>`;
+    if (!list.length) { $("grid").innerHTML = `<div class="empty">${content().length ? (folder ? "В этой папке пока пусто" : "Ничего не найдено") : "Пока пусто. Claude будет складывать сюда готовые ролики и материалы из разных сессий."}</div>`; return; }
     $("grid").innerHTML = list.map(it => {
       const url = safeUrl(it.url), src = safeUrl(it.source);
       const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
