@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Склад нарезок</title>
-<meta name="claude:search" content="Хранилище готовых вертикальных роликов, таблиц, текстов, файлов и ссылок на сайты по папкам. Слева сворачиваемое дерево папок, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
+<meta name="claude:search" content="Хранилище готовых вертикальных роликов, таблиц, текстов, файлов и ссылок на сайты по папкам. Главная страница с цветными плитками папок и списком недавно добавленного, внутри папок — плитки вложенных папок и путь для возврата. Слева сворачиваемое дерево папок со значками, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
@@ -28,7 +28,6 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .bar input,.bar select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
 .bar input{flex:1 1 220px}
-#crumb{font-size:22px;font-weight:800;margin:0 0 14px;line-height:1.2}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .card video{width:100%;aspect-ratio:9/16;background:#000;display:block;object-fit:contain}
@@ -58,6 +57,37 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .app .btn{background:#fff;color:#3b1d78;border-color:#fff}
 .app .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .btn:disabled{opacity:.6;cursor:progress}
+.fb{align-items:center}
+.fb .nm{display:flex;align-items:center;gap:8px;color:inherit;font-size:inherit}
+.fi{width:20px;height:17px;flex:none}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:0 0 16px;font-size:15px}
+.crumb button{font:inherit;border:0;background:none;color:var(--mute);cursor:pointer;padding:6px 8px;border-radius:8px;min-height:36px}
+.crumb button:hover{color:var(--ink);background:var(--acc2)}
+.crumb b{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;padding:0 8px;width:100%}
+.crumb i{color:var(--mute);font-style:normal}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:28px}
+.tile{position:relative;display:flex;flex-direction:column;gap:6px;text-align:start;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.tile::before{content:"";position:absolute;inset:0 0 auto;height:78px;background:var(--c);opacity:.14}
+.tile:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--c) 70%,transparent)}
+.tile:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tile svg{position:relative;width:64px;height:52px;margin-bottom:6px;filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 35%,transparent))}
+.tile strong{font-size:21px;font-weight:800;line-height:1.15}
+.tile small{font-size:14px;color:var(--mute)}
+.tile .subs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tile .subs span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.home h2{font-size:18px;font-weight:800;margin:0 0 12px}
+.recent{display:grid;gap:8px;margin:0 0 28px;padding:0;list-style:none}
+.recent button{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;min-height:56px}
+.recent button:hover{border-color:var(--acc)}
+.recent .ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--acc2);font-size:12px;font-weight:800;color:var(--acc)}
+.recent .tx{flex:1;display:flex;flex-direction:column}
+.recent .tx b{font-weight:600;line-height:1.25}
+.recent .tx small{color:var(--mute);font-size:13px}
+.recent .dt{flex:none;color:var(--mute);font-size:13px}
+.hello{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:24px}
+.hello p{margin:0;flex:1 1 260px;color:var(--mute)}
+.hello p b{color:var(--ink);display:block;font-size:18px}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav .fold{flex:none}nav button{width:auto;flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -82,7 +112,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       </select>
       <button class="btn" id="dl" hidden>Скачать папку на компьютер</button>
     </div>
-    <p id="crumb">Все папки</p>
+    <nav class="crumb" id="crumb" aria-label="Путь"></nav>
+    <div id="home"></div>
     <div class="grid" id="grid"></div>
   </main>
 </div>
@@ -96,6 +127,23 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const KINDS = { video: "Ролик", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа" };
   const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1600); };
 
+  const PALETTE = ["#ff7a45", "#14a89a", "#9146ff", "#e8a317", "#e8457a", "#3b82f6"];
+  const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c); };
+  const folderIcon = (c, open) => `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 9a5 5 0 0 1 5-5h13.5a5 5 0 0 1 3.6 1.5L30 9.5h25a5 5 0 0 1 5 5V43a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="${c}"/>`
+    + (open ? `<path d="M9 20.5a5 5 0 0 1 4.7-3.5H58a4 4 0 0 1 3.8 5.3l-6.3 21.9A5 5 0 0 1 50.7 48H9a5 5 0 0 1-4.8-6.4z" fill="color-mix(in srgb,${c} 62%,#fff)"/>`
+            : `<path d="M4 20a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="color-mix(in srgb,${c} 62%,#fff)"/>`) + `</svg>`;
+  const homeIcon = `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="var(--acc)"/></svg>`;
+  let colorOf = () => PALETTE[2];
+  const TYPE_ICON = {
+    video: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    table: '<path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" fill="none" stroke="currentColor" stroke-width="2"/>',
+    text: '<path d="M6 3h8l4 4v14H6zM9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    program: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="2"/>',
+    note: '<path d="M5 4h14v12l-4 4H5zM15 20v-4h4" fill="none" stroke="currentColor" stroke-width="2"/>' };
+  const typeIcon = t => `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${TYPE_ICON[t] || TYPE_ICON.file}</svg>`;
+
   // Папки: из путей роликов и из записей type:"folder" (пустые папки, порядок через order)
   const content = () => items.filter(i => i.type !== "folder");
   function folderPaths() {
@@ -108,6 +156,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const key = k => k.split(" / ").map((p, i, a) => { const o = ord[a.slice(0, i + 1).join(" / ")]; return String(o ?? 999).padStart(4, "0") + "\u0000" + p; });
     const keys = Object.keys(counts).sort((a, b) => { const x = key(a), y = key(b);
       for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = x[i].localeCompare(y[i]); if (c) return c; } return x.length - y.length; });
+    const tops = keys.filter(k => !k.includes(" / "));
+    colorOf = k => PALETTE[Math.max(0, tops.indexOf(k.split(" / ")[0])) % PALETTE.length];
     return { counts, keys };
   }
   // Сворачивание папок: раскрытые запоминаются на этом устройстве
@@ -118,26 +168,65 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const { counts, keys } = folderPaths();
     const hasKids = k => keys.some(x => x.startsWith(k + " / "));
     const visible = k => { const p = k.split(" / "); for (let i = 1; i < p.length; i++) if (!opened.has(p.slice(0, i).join(" / "))) return false; return true; };
-    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" ? "on" : ""}" data-f="">Все<span>${content().length}</span></button></div>` +
+    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" ? "on" : ""}" data-f=""><span class="nm">${homeIcon}Главная</span><span>${content().length}</span></button></div>` +
       keys.filter(visible).map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop(), kids = hasKids(k), op = opened.has(k);
         const tw = kids ? `<button class="tw" data-t="${esc(k)}" aria-expanded="${op}" aria-label="${op ? "Свернуть" : "Развернуть"} папку ${esc(name)}">${op ? "▾" : "▸"}</button>` : `<span class="sp"></span>`;
-        return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}">${esc(name)}<span>${counts[k]}</span></button></div>`; }).join("");
+        return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}"><span class="nm">${folderIcon(colorOf(k), folder === k || (kids && op)).replace("<svg ", '<svg class="fi" ')}${esc(name)}</span><span>${counts[k]}</span></button></div>`; }).join("");
   }
 
   function norm(it) { return String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean).join(" / "); }
 
+  function tileHtml(k, counts, keys) {
+    const name = k.split(" / ").pop(), c = colorOf(k), d = k.split(" / ").length;
+    const subs = keys.filter(x => x.startsWith(k + " / ") && x.split(" / ").length === d + 1).map(x => x.split(" / ").pop());
+    const inside = content().filter(it => norm(it) === k || norm(it).startsWith(k + " / "));
+    const v = inside.filter(i => i.type === "video").length, o = inside.length - v;
+    const what = !inside.length ? "пока пусто" : [v && plural(v, "ролик", "ролика", "роликов"), o && plural(o, "материал", "материала", "материалов")].filter(Boolean).join(" · ");
+    return `<button class="tile" style="--c:${c}" data-f="${esc(k)}">${folderIcon(c, false)}<strong>${esc(name)}</strong><small>${what}</small>
+      ${subs.length ? `<span class="subs">${subs.slice(0, 4).map(n => `<span>${esc(n)}</span>`).join("")}${subs.length > 4 ? `<span>+${subs.length - 4}</span>` : ""}</span>` : ""}</button>`;
+  }
+
+  function crumbs() {
+    const parts = folder ? folder.split(" / ") : [];
+    $("crumb").innerHTML = !parts.length ? `<b>Главная</b>` :
+      `<button data-f="">Главная</button>` + parts.slice(0, -1).map((p, i) => `<i>›</i><button data-f="${esc(parts.slice(0, i + 1).join(" / "))}">${esc(p)}</button>`).join("")
+      + `<b>${esc(parts[parts.length - 1])}</b>`;
+  }
+
   function render() {
-    const q = $("q").value.trim().toLowerCase(), st = $("st").value;
-    const list = content().filter(it => (!folder || norm(it) === folder || norm(it).startsWith(folder + " / ")) &&
+    const q = $("q").value.trim().toLowerCase(), st = $("st").value, searching = !!(q || st);
+    const { counts, keys } = folderPaths();
+    const inScope = it => !folder || norm(it) === folder || norm(it).startsWith(folder + " / ");
+    const list = content().filter(it => inScope(it) &&
       (!st || it.type === "video" && (st === "pub") === (it.status === "опубликовано")) &&
-      (!q || [it.title, it.caption, it.why, it.folder].join(" ").toLowerCase().includes(q)))
+      (!q || [it.title, it.caption, it.why, it.folder, it.fileName].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
     shown = list;
-    $("crumb").textContent = folder || "Все папки";
+    crumbs();
     const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
-    $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${folderPaths().keys.length}</b>папок</div>`;
-    if (!list.length) { $("grid").innerHTML = `<div class="empty">${content().length ? (folder ? "В этой папке пока пусто" : "Ничего не найдено") : "Пока пусто. Claude будет складывать сюда готовые ролики и материалы из разных сессий."}</div>`; return; }
-    $("grid").innerHTML = list.map(it => {
+    $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${content().length - vids.length}</b>других материалов</div><div><b>${keys.length}</b>папок</div>`;
+
+    // плитки папок: на главной — основные, внутри папки — вложенные
+    const depth = folder ? folder.split(" / ").length : 0;
+    const kids = searching ? [] : keys.filter(k => k.split(" / ").length === depth + 1 && (!folder || k.startsWith(folder + " / ")));
+    let home = kids.length ? `<div class="tiles">${kids.map(k => tileHtml(k, counts, keys)).join("")}</div>` : "";
+    if (!folder && !searching) {
+      if (!content().length && loaded) home = `<div class="hello"><p><b>Склад пока пуст</b>Сюда попадают нарезки, таблицы, тексты, сайты и файлы программ — Claude спрашивает, в какую папку положить.</p></div>` + home;
+      const recent = content().slice().sort((a, b) => String(b.addedAt || "").localeCompare(String(a.addedAt || "")) || String(b.date || "").localeCompare(String(a.date || "")) || (a.order ?? 0) - (b.order ?? 0)).slice(0, 6);
+      if (recent.length) home += `<div class="home"><h2>Недавно добавлено</h2><ul class="recent">${recent.map(it => {
+        return `<li><button data-f="${esc(norm(it))}" data-open="${esc(it._id)}"><span class="ic" style="color:${colorOf(norm(it))};background:color-mix(in srgb,${colorOf(norm(it))} 15%,transparent)" title="${esc(KINDS[it.type] || "Материал")}">${typeIcon(it.type)}</span>
+          <span class="tx"><b>${esc(it.title || it.fileName || "Без названия")}</b><small>${esc(norm(it).split(" / ").slice(-3).join(" › "))}</small></span><span class="dt">${esc(it.addedAt || "")}</span></button></li>`; }).join("")}</ul></div>`;
+    }
+    $("home").innerHTML = home;
+
+    // карточки: в поиске — всё найденное, иначе — то, что лежит прямо в этой папке
+    const cards = searching ? list : folder ? list.filter(it => norm(it) === folder) : [];
+    if (!cards.length) {
+      $("grid").innerHTML = searching ? `<div class="empty">Ничего не найдено</div>` : (folder && !kids.length ? `<div class="empty">В этой папке пока пусто</div>` : "");
+      return;
+    }
+    const list2 = cards;
+    $("grid").innerHTML = list2.map(it => {
       const url = safeUrl(it.url), src = safeUrl(it.source);
       const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
       const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
@@ -170,6 +259,14 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     folder = b.dataset.f;
     if (folder) { opened.add(folder); saveOpen(); }      // выбранная папка раскрывается
     tree(); render(); });
+  const go = e => { const b = e.target.closest("[data-f]"); if (!b) return; folder = b.dataset.f;
+    const parts = folder ? folder.split(" / ") : [];
+    parts.forEach((_, i) => opened.add(parts.slice(0, i + 1).join(" / ")));
+    saveOpen(); tree(); render();
+    const id = b.dataset.open; if (id) requestAnimationFrame(() => document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }));
+    else window.scrollTo({ top: 0 }); };
+  $("crumb").addEventListener("click", go);
+  $("home").addEventListener("click", go);
   $("q").addEventListener("input", render);
   $("st").addEventListener("change", render);
   $("grid").addEventListener("click", async e => {
