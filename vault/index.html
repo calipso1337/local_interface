@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Склад нарезок</title>
+<meta name="claude:search" content="Хранилище готовых вертикальных роликов и материалов по папкам. Слева дерево папок, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f0ea,#121113);--card:light-dark(#fff,#1d1b1f);--ink:light-dark(#17151a,#f2eff4);--mute:light-dark(#6a6470,#a59eab);--line:light-dark(#e2ddd4,#2c2930);--acc:#9146ff;--acc2:light-dark(#e8ddff,#2d2240);--ok:#1f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:22px max(4vw,16px) 18px}
+header h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:12px;font-size:15px}
+.stats b{font-size:26px;display:block;line-height:1.1}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 48px;max-width:1500px;margin:auto}
+aside h2,.bar h2{font-size:13px;color:var(--mute);font-weight:600;margin:0 0 8px}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px}
+nav button span{color:var(--mute);font-size:14px}
+nav button.on{background:var(--acc2);font-weight:600}
+nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar input,.bar select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.bar input{flex:1 1 220px}
+#crumb{font-size:22px;font-weight:800;margin:0 0 14px;line-height:1.2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card video{width:100%;aspect-ratio:9/16;background:#000;display:block;object-fit:contain}
+.body{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card h3{margin:0;font-size:19px;line-height:1.2;font-weight:800}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta a{color:var(--acc)}
+.cap{white-space:pre-wrap;font-size:15px;background:var(--bg);border-radius:10px;padding:10px}
+.why{font-size:14px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.pub{background:var(--ok);border-color:var(--ok);color:#fff}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--ink)}
+.empty{padding:48px 20px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
+.note{grid-column:1/-1}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav button{width:auto;flex:none;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Склад нарезок</h1>
+  <div class="stats" id="stats"><div><b>—</b>загрузка…</div></div>
+</header>
+<div class="wrap">
+  <aside>
+    <h2>Папки</h2>
+    <nav id="tree"></nav>
+  </aside>
+  <main>
+    <div class="bar">
+      <input id="q" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск">
+      <select id="st" aria-label="Статус">
+        <option value="">Все</option>
+        <option value="new">Не опубликованы</option>
+        <option value="pub">Опубликованы</option>
+      </select>
+    </div>
+    <p id="crumb">Все папки</p>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+{
+  let items = [], folder = "", db = null;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
+  const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1600); };
+
+  function tree() {
+    const counts = {};
+    for (const it of items) {
+      const parts = String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean);
+      for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(" / "); counts[k] = (counts[k] || 0) + 1; }
+    }
+    const keys = Object.keys(counts).sort();
+    $("tree").innerHTML = `<button data-f="" class="${folder === "" ? "on" : ""}">Все<span>${items.length}</span></button>` +
+      keys.map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop();
+        return `<button data-f="${esc(k)}" class="${folder === k ? "on" : ""}" style="padding-inline-start:${10 + d * 16}px">${esc(name)}<span>${counts[k]}</span></button>`; }).join("");
+  }
+
+  function norm(it) { return String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean).join(" / "); }
+
+  function render() {
+    const q = $("q").value.trim().toLowerCase(), st = $("st").value;
+    const list = items.filter(it => (!folder || norm(it) === folder || norm(it).startsWith(folder + " / ")) &&
+      (!st || (st === "pub") === (it.status === "опубликовано")) &&
+      (!q || [it.title, it.caption, it.why, it.folder].join(" ").toLowerCase().includes(q)))
+      .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
+    $("crumb").textContent = folder || "Все папки";
+    const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
+    $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${new Set(items.map(norm)).size}</b>папок</div>`;
+    if (!list.length) { $("grid").innerHTML = `<div class="empty">${items.length ? "Ничего не найдено" : "Пока пусто. Claude будет складывать сюда готовые ролики и материалы из разных сессий."}</div>`; return; }
+    $("grid").innerHTML = list.map(it => {
+      const url = safeUrl(it.url), src = safeUrl(it.source);
+      const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
+      const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
+        src ? `<a href="${esc(src)}">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
+      const isPub = it.status === "опубликовано";
+      return `<article class="card ${it.type === "video" ? "" : "note"}" data-id="${esc(it._id)}">${media}<div class="body">
+        <h3>${esc(it.title)}</h3>
+        ${meta ? `<div class="meta">${meta}</div>` : ""}
+        ${it.caption ? `<div class="cap">${esc(it.caption)}</div>` : ""}
+        ${it.why ? `<div class="why">${esc(it.why)}</div>` : ""}
+        <div class="row">
+          ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
+          ${it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
+          ${url ? `<a class="btn" href="${esc(url)}">Файл</a>` : ""}
+          ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
+        </div></div></article>`;
+    }).join("");
+  }
+
+  $("tree").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; folder = b.dataset.f; tree(); render(); });
+  $("q").addEventListener("input", render);
+  $("st").addEventListener("change", render);
+  $("grid").addEventListener("click", async e => {
+    const card = e.target.closest(".card"); if (!card) return;
+    const it = items.find(i => i._id === card.dataset.id); if (!it) return;
+    const c = e.target.closest("[data-copy]");
+    if (c) { try { await navigator.clipboard.writeText(it[c.dataset.copy]); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите текст вручную"); } return; }
+    if (e.target.closest("[data-pub]")) {
+      if (!db) { toast("База недоступна"); return; }
+      const next = it.status === "опубликовано" ? "готово" : "опубликовано";
+      try { await db.doc("items/" + it._id).update({ status: next }); } catch { toast("Не удалось сохранить: менять статус может только владелец"); }
+    }
+  });
+
+  tree(); render();
+  $("stats").innerHTML = "<div><b>—</b>загрузка…</div>";
+  (async () => {
+    db = await window.claude?.use?.("db");
+    if (!db) { $("stats").innerHTML = "<div><b>!</b>база недоступна — войдите в аккаунт</div>"; return; }
+    const timer = setTimeout(() => { if (!items.length) $("stats").innerHTML = "<div><b>…</b>база отвечает медленно</div>"; }, 10000);
+    db.collection("items").onSnapshot(snap => {
+      clearTimeout(timer);
+      items = snap.docs.map(d => ({ ...d.data(), _id: d.id }));
+      tree(); render();
+    }, () => { clearTimeout(timer); $("stats").innerHTML = "<div><b>!</b>ошибка загрузки базы</div>"; });
+  })();
+}
+</script>
+</body>
+</html>

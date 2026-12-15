@@ -1,0 +1,9 @@
+yt-dlp>=2026.12.12
+faster-whisper>=1.1
+numpy
+opencv-python-headless<5
+# перевод английской речи (Helsinki-NLP/opus-mt-en-ru)
+transformers
+sentencepiece
+sacremoses
+torch

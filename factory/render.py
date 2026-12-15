@@ -1,0 +1,203 @@
+"""Монтаж вертикального ролика 1080×1920: вебка сверху, игра снизу, заголовок, субтитры."""
+import re
+import subprocess
+from pathlib import Path
+
+from . import config
+
+W, H = config.W, config.H
+
+
+# ---------- текст ----------
+def chunks(segments, max_words=4, max_chars=24):
+    """Слова с таймкодами -> короткие строки субтитров."""
+    out, cur = [], []
+    for s in segments:
+        for w in s.get("words") or []:
+            word = w["word"].strip()
+            if not word:
+                continue
+            gap = cur and w["start"] - cur[-1]["end"] > 0.6
+            long_ = cur and (len(cur) >= max_words or len(" ".join(x["word"] for x in cur)) + len(word) > max_chars)
+            if gap or long_:
+                out.append(cur)
+                cur = []
+            cur.append({"start": w["start"], "end": w["end"], "word": word})
+        if cur:
+            out.append(cur)
+            cur = []
+    return [{"start": c[0]["start"], "end": max(c[-1]["end"], c[0]["start"] + 0.5),
+             "text": " ".join(x["word"] for x in c)} for c in out]
+
+
+def even_chunks(segments, max_words=4):
+    """Для перевода: таймкодов слов нет — делим фразу равномерно по её времени."""
+    out = []
+    for s in segments:
+        words = s["text"].split()
+        if not words:
+            continue
+        parts = [words[i:i + max_words] for i in range(0, len(words), max_words)]
+        d = (s["end"] - s["start"]) / len(parts)
+        for i, p in enumerate(parts):
+            out.append({"start": s["start"] + i * d, "end": s["start"] + (i + 1) * d, "text": " ".join(p)})
+    return out
+
+
+_tr = None
+
+
+def translate_en_ru(texts: list[str]) -> list[str]:
+    """Английская речь -> короткий разговорный русский (Helsinki-NLP/opus-mt-en-ru)."""
+    global _tr
+    if _tr is None:
+        from transformers import MarianMTModel, MarianTokenizer
+        name = "Helsinki-NLP/opus-mt-en-ru"
+        _tr = (MarianTokenizer.from_pretrained(name), MarianMTModel.from_pretrained(name))
+    tok, model = _tr
+    res = []
+    for t in texts:
+        if not t.strip():
+            res.append("")
+            continue
+        b = tok([t], return_tensors="pt", truncation=True)
+        o = model.generate(**b, max_new_tokens=128, num_beams=4)
+        r = tok.decode(o[0], skip_special_tokens=True)
+        res.append(casual(r))
+    return res
+
+
+def casual(s: str) -> str:
+    """Убираем книжность: точки в конце, «Вы» -> «ты» в простых случаях."""
+    s = s.strip().rstrip(".")
+    for a, b in (("Вы ", "Ты "), (" вы ", " ты "), ("Вам ", "Тебе "), (" вам ", " тебе "),
+                 ("Ваш", "Твой"), ("Пожалуйста", "Плиз"), ("Что происходит", "Чё происходит"),
+                 ("Что ", "Чё "), ("О боже мой", "Боже"), ("Святое дерьмо", "Охренеть")):
+        s = s.replace(a, b)
+    return s
+
+
+def make_title(text: str, clip_title: str | None = None) -> str:
+    """Заголовок до 6 слов, капсом."""
+    src = clip_title if clip_title and len(re.sub(r"\W", "", clip_title)) >= 3 else text
+    words = re.findall(r"[\w!?'’-]+", src)
+    words = [w for w in words if not re.fullmatch(r"(э+|м+|ну|ааа+|а|короче|типа)", w.lower())
+             and not re.search(r"бля|пизд|хуй|хуя|хуе|ху[её]в|еба|ёба|еби|ёб|сук[аи]|нахер", w.lower())]
+    return " ".join(words[:6]).upper() or "ЖЕСТЬ НА СТРИМЕ"
+
+
+def best_line(segments) -> str:
+    """Самая «яркая» короткая фраза момента (целое предложение 2–6 слов) — для заголовка."""
+    from .moments import SIG_RE, hits
+    sents = []
+    for seg in segments:
+        sents += [x.strip() for x in re.split(r"(?<=[.!?…])\s+", seg["text"]) if x.strip()]
+    best, bs = "", -99.0
+    for t in sents:
+        n = len(re.findall(r"\w+", t))
+        if n < 2:
+            continue
+        sc = sum(hits(t, SIG_RE).values()) * 2 + 2 * t.endswith("!") + 1.5 * t.endswith("?")
+        sc -= 0 if n <= 6 else (n - 6) * 0.7  # длинные хуже: обрежутся
+        if sc > bs:
+            best, bs = t, sc
+    return best
+
+
+# ---------- ASS-субтитры ----------
+def ass_time(t):
+    t = max(0, t)
+    return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+
+
+def esc(s):
+    return s.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
+
+
+def write_ass(path: Path, title: str, subs, dur: float, title_y: int, sub_y: int):
+    f = config.FONT_NAME
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Title,{f},{config.TITLE_SIZE},&H0000F0FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,9,3,5,60,60,0,1
+Style: Sub,{f},{config.SUB_SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,7,2,5,70,70,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    lines = [f"Dialogue: 1,{ass_time(0)},{ass_time(dur)},Title,,0,0,0,,"
+             f"{{\\pos({W // 2},{title_y})\\fad(150,0)}}{esc(title)}"]
+    for s in subs:
+        if s["end"] <= 0 or s["start"] >= dur:
+            continue
+        lines.append(f"Dialogue: 0,{ass_time(s['start'])},{ass_time(min(dur, s['end']))},Sub,,0,0,0,,"
+                     f"{{\\pos({W // 2},{sub_y})\\fscx105\\fscy105\\t(0,90,\\fscx100\\fscy100)}}{esc(s['text'])}")
+    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+# ---------- видео ----------
+def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int, src_h: int,
+           title: str, subs, out: Path):
+    """cam/face — доли кадра. mode: split (вебка+игра) или fullcam."""
+    ev = lambda v: int(v) // 2 * 2
+    if mode == "split" and cam:
+        cx, cy, cw, ch = cam[0] * src_w, cam[1] * src_h, cam[2] * src_w, cam[3] * src_h
+        ins = 0.025  # подрезаем края вебки: там бывает рамка оверлея
+        cx, cy, cw, ch = cx + cw * ins, cy + ch * ins, cw * (1 - 2 * ins), ch * (1 - 2 * ins)
+        top_h = ev(min(960, max(640, W * ch / cw)))
+        bot_h = H - top_h
+        gw = min(src_w, src_h * W / bot_h)
+        gx = (src_w - gw) / 2           # игра — из центра, но в обход вебки
+        cam_l, cam_r = cam[0] * src_w, (cam[0] + cam[2]) * src_w
+        if cam_r > gx and cam_l < gx + gw:
+            if (cam_l + cam_r) / 2 < src_w / 2:
+                gx = min(cam_r, src_w - gw)
+            else:
+                gx = max(0, cam_l - gw)
+        vf = (f"[0:v]split=2[a][b];"
+              f"[a]crop={ev(cw)}:{ev(ch)}:{ev(cx)}:{ev(cy)},scale={W}:{top_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+              f"crop={W}:{top_h},unsharp=5:5:0.6:5:5:0,setsar=1[top];"
+              f"[b]crop={ev(gw)}:{ev(src_h)}:{ev(gx)}:0,scale={W}:{bot_h}:flags=lanczos,setsar=1[bot];"
+              f"[top][bot]vstack=2,fps={config.FPS}")
+        title_y, sub_y = top_h, top_h + int(bot_h * 0.62)
+    elif mode == "camonly" and cam:  # игры нет, вебка маленькая: крупно по центру, фон — она же размытая
+        cx, cy, cw, ch = cam[0] * src_w, cam[1] * src_h, cam[2] * src_w, cam[3] * src_h
+        fg_h = ev(W * ch / cw)
+        vf = (f"[0:v]crop={ev(cw)}:{ev(ch)}:{ev(cx)}:{ev(cy)},split=2[c1][c2];"
+              f"[c1]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:2,"
+              f"eq=brightness=-0.08,setsar=1[bg];"
+              f"[c2]scale={W}:{fg_h}:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1[fg];"
+              f"[bg][fg]overlay=0:(H-h)/2,fps={config.FPS}")
+        title_y, sub_y = (H - fg_h) // 2 - 110, (H + fg_h) // 2 + 150
+    else:  # вебка на весь кадр: 9:16 вокруг лица
+        cw = src_h * 9 / 16
+        fxc = (face[0] + face[2] / 2) * src_w if face else src_w / 2
+        x = min(max(0, fxc - cw / 2), src_w - cw)
+        vf = (f"[0:v]crop={ev(cw)}:{ev(src_h)}:{ev(x)}:0,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1,fps={config.FPS}")
+        title_y, sub_y = 330, int(H * 0.72)
+    ass = out.with_suffix(".ass")
+    write_ass(ass, title, subs, dur, title_y, sub_y)
+    vf += f",ass={ass}:fontsdir={config.FONTS}[v]"
+    af = (f"[0:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,"
+          f"afade=t=in:st=0:d=0.4,afade=t=out:st={max(0, dur - 0.7):.2f}:d=0.7[a]")
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
+           "-i", str(src), "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]",
+           "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M",
+           "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p",
+           "-r", str(config.FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+           "-movflags", "+faststart", str(out)]
+    subprocess.run(cmd, check=True)
+    ass.unlink(missing_ok=True)
+
+
+def probe(path: Path) -> tuple[int, int]:
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height", "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    w, h = p.stdout.strip().split("\n")[0].split(",")[:2]
+    return int(w), int(h)
