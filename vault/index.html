@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Склад нарезок</title>
-<meta name="claude:search" content="Хранилище готовых вертикальных роликов, таблиц, текстов, файлов и ссылок на сайты по папкам. Главная страница с цветными плитками папок и списком недавно добавленного, внутри папок — плитки вложенных папок и путь для возврата. Слева сворачиваемое дерево папок со значками, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
+<title>Рабочая база</title>
+<meta name="claude:search" content="Общая рабочая база для материалов, сделанных вместе с Claude: ролики, таблицы, тексты, сайты и файлы программ по папкам, плюс встроенные программы, например радар заказов с фриланс-бирж. Главная страница с плитками программ и цветными плитками папок, список недавно добавленного; внутри папок — вложенные папки, путь и кнопка «Назад». Похоже на файловый менеджер или рабочий стол; можно установить как программу на компьютер.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
@@ -90,6 +90,12 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .hello{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:24px}
 .hello p{margin:0;flex:1 1 260px;color:var(--mute)}
 .hello p b{color:var(--ink);display:block;font-size:18px}
+.prog{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.tile svg.rd{width:56px;height:56px}
+.apphead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.apphead b{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;flex:1}
+#radarEmbed{height:82vh;min-height:520px}
+#radarEmbed a{color:var(--acc);font-weight:600}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav .fold{flex:none}nav button{width:auto;flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -97,7 +103,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 </head>
 <body>
 <header>
-  <div class="hrow"><h1>Склад нарезок</h1><div class="app" id="app"></div></div>
+  <div class="hrow"><h1>Рабочая база</h1><div class="app" id="app"></div></div>
   <div class="stats" id="stats"><div><b>—</b>загрузка…</div></div>
 </header>
 <div class="wrap">
@@ -118,12 +124,23 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     <div class="crumb" id="crumb" role="navigation" aria-label="Путь"></div>
     <div id="home"></div>
     <div class="grid" id="grid"></div>
+    <div id="appview" hidden>
+      <div class="apphead"><button class="btn" id="appback">← Назад</button><b>Радар заказов</b><a class="btn" href="https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w" target="_blank" rel="noopener">Открыть отдельно</a></div>
+      <div id="radarEmbed" title="Радар заказов"><a href="https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w">Открыть «Радар заказов»</a> — заказы с FL.ru и Kwork, контакты заказчиков и статусы откликов.</div>
+    </div>
   </main>
 </div>
 <div id="toast" role="status"></div>
 <script>
 {
-  let items = [], folder = "", db = null, desk = null, shown = [], loaded = false;
+  let items = [], folder = "", db = null, desk = null, shown = [], loaded = false, view = "", embedded = false;
+  const RADAR = "https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w";
+  const radarIcon = (cls, w) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"${w ? ` width="${w}" height="${w}"` : ""}><rect width="24" height="24" rx="6" fill="#e8492a"/><g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5"/></g><path d="M12 12V4.5A7.5 7.5 0 0 1 19.1 9.6z" fill="#fff" fill-opacity=".4"/><path d="M12 12l7.1-2.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.8" cy="7.4" r="1.4" fill="#fff"/></svg>`;
+  async function showRadar() {
+    if (embedded) return; embedded = true;
+    try { const embed = await window.claude?.use?.("embed"); await embed?.render?.($("radarEmbed"), { server: "Artifacts", tool: "render_artifact", input: { slug: RADAR } }); } catch {}
+  }
+  const openApp = name => { view = name; tree(); render(); window.scrollTo({ top: 0 }); };
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
@@ -171,7 +188,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const { counts, keys } = folderPaths();
     const hasKids = k => keys.some(x => x.startsWith(k + " / "));
     const visible = k => { const p = k.split(" / "); for (let i = 1; i < p.length; i++) if (!opened.has(p.slice(0, i).join(" / "))) return false; return true; };
-    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" ? "on" : ""}" data-f=""><span class="nm">${homeIcon}Главная</span><span>${content().length}</span></button></div>` +
+    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" && !view ? "on" : ""}" data-f=""><span class="nm">${homeIcon}Главная</span><span>${content().length}</span></button></div>` +
+      `<div class="fold"><span class="sp"></span><button class="fb ${view === "radar" ? "on" : ""}" data-app="radar"><span class="nm">${radarIcon("fi")}Радар заказов</span></button></div>` +
       keys.filter(visible).map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop(), kids = hasKids(k), op = opened.has(k);
         const tw = kids ? `<button class="tw" data-t="${esc(k)}" aria-expanded="${op}" aria-label="${op ? "Свернуть" : "Развернуть"} папку ${esc(name)}">${op ? "▾" : "▸"}</button>` : `<span class="sp"></span>`;
         return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}"><span class="nm">${folderIcon(colorOf(k), folder === k || (kids && op)).replace("<svg ", '<svg class="fi" ')}${esc(name)}</span><span>${counts[k]}</span></button></div>`; }).join("");
@@ -210,12 +228,19 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
     $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${content().length - vids.length}</b>других материалов</div><div><b>${keys.length}</b>папок</div>`;
 
+    // программа внутри склада: вместо папок — живая страница программы
+    const inApp = view === "radar";
+    $("appview").hidden = !inApp; $("crumb").hidden = inApp; $("home").hidden = inApp; $("grid").hidden = inApp;
+    document.querySelector(".bar").hidden = inApp;
+    if (inApp) { showRadar(); return; }
+
     // плитки папок: на главной — основные, внутри папки — вложенные
     const depth = folder ? folder.split(" / ").length : 0;
     const kids = searching ? [] : keys.filter(k => k.split(" / ").length === depth + 1 && (!folder || k.startsWith(folder + " / ")));
     let home = kids.length ? `<div class="tiles">${kids.map(k => tileHtml(k, counts, keys)).join("")}</div>` : "";
     if (!folder && !searching) {
-      if (!content().length && loaded) home = `<div class="hello"><p><b>Склад пока пуст</b>Сюда попадают нарезки, таблицы, тексты, сайты и файлы программ — Claude спрашивает, в какую папку положить.</p></div>` + home;
+      home = `<div class="home"><h2>Программы</h2></div><div class="tiles prog"><button class="tile" style="--c:#e8492a" data-app="radar">${radarIcon("rd")}<strong>Радар заказов</strong><small>Заказы FL.ru и Kwork, контакты заказчиков</small></button></div>` + (home ? `<div class="home"><h2>Папки</h2></div>` + home : "");
+      if (!content().length && loaded) home = `<div class="hello"><p><b>База пока пуста</b>Сюда попадают нарезки, таблицы, тексты, сайты и файлы программ — Claude спрашивает, в какую папку положить.</p></div>` + home;
       const recent = content().slice().sort((a, b) => String(b.addedAt || "").localeCompare(String(a.addedAt || "")) || String(b.date || "").localeCompare(String(a.date || "")) || (a.order ?? 0) - (b.order ?? 0)).slice(0, 6);
       if (recent.length) home += `<div class="home"><h2>Недавно добавлено</h2><ul class="recent">${recent.map(it => {
         return `<li><button data-f="${esc(norm(it))}" data-open="${esc(it._id)}"><span class="ic" style="color:${colorOf(norm(it))};background:color-mix(in srgb,${colorOf(norm(it))} 15%,transparent)" title="${esc(KINDS[it.type] || "Материал")}">${typeIcon(it.type)}</span>
@@ -259,11 +284,13 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const t = e.target.closest("[data-t]");
     if (t) { const k = t.dataset.t; opened.has(k) ? opened.delete(k) : opened.add(k); saveOpen(); tree();
       $("tree").querySelector(`[data-t="${CSS.escape(k)}"]`)?.focus(); return; }
+    const a = e.target.closest("[data-app]"); if (a) { openApp(a.dataset.app); return; }
     const b = e.target.closest("[data-f]"); if (!b) return;
-    folder = b.dataset.f;
+    folder = b.dataset.f; view = "";
     if (folder) { opened.add(folder); saveOpen(); }      // выбранная папка раскрывается
     tree(); render(); });
-  const go = e => { const b = e.target.closest("[data-f]"); if (!b) return; folder = b.dataset.f;
+  const go = e => { const a = e.target.closest("[data-app]"); if (a) { openApp(a.dataset.app); return; }
+    const b = e.target.closest("[data-f]"); if (!b) return; folder = b.dataset.f; view = "";
     const parts = folder ? folder.split(" / ") : [];
     parts.forEach((_, i) => opened.add(parts.slice(0, i + 1).join(" / ")));
     saveOpen(); tree(); render();
@@ -275,10 +302,12 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const up = () => { folder = folder.includes(" / ") ? folder.slice(0, folder.lastIndexOf(" / ")) : ""; tree(); render(); window.scrollTo({ top: 0 }); };
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement) return;
+    if (view) { view = ""; tree(); render(); e.preventDefault(); return; }
     if ($("q").value || $("st").value) { $("q").value = ""; $("st").value = ""; render(); e.preventDefault(); return; }
     if (e.target.closest?.("select")) return;
     if (folder) { up(); e.preventDefault(); }
   });
+  $("appback").addEventListener("click", () => { view = ""; tree(); render(); });
   $("q").addEventListener("input", render);
   $("st").addEventListener("change", render);
   $("grid").addEventListener("click", async e => {
@@ -300,7 +329,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const bad = /[<>:"/\\|?*\u0000-\u001f]/g;
   const cleanName = s => String(s || "").replace(bad, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 80) || "без названия";
   const cleanPath = f => f.split(" / ").map(cleanName).join("/");
-  const baseDir = () => "~/Downloads/Склад нарезок";
+  const baseDir = () => "~/Downloads/Рабочая база";
   const fsError = er => { const m = String(er?.message || er);
     return m.startsWith("EPERM") ? "Нет доступа к файлам: разрешите его в настройках программы" : "Не удалось сохранить: " + m; };
   const waiting = () => items.filter(i => i.type === "video" && i.status !== "опубликовано").length;
@@ -341,11 +370,17 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   function drawIcon(size, mono) {
     const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), k = size / 256;
     if (!mono) { g.fillStyle = "#9146ff"; g.beginPath(); g.roundRect(0, 0, size, size, 56 * k); g.fill(); }
+    // папка: задняя стенка с ушком и передняя стенка
+    g.fillStyle = mono ? "#000" : "#e3d4ff";
+    g.beginPath(); g.roundRect(40 * k, 58 * k, 76 * k, 40 * k, 14 * k); g.fill();
+    g.beginPath(); g.roundRect(40 * k, 76 * k, 176 * k, 124 * k, 16 * k); g.fill();
     g.fillStyle = mono ? "#000" : "#fff";
-    g.beginPath(); g.roundRect(70 * k, 40 * k, 116 * k, 176 * k, 18 * k); g.fill();          // вертикальный кадр
-    g.fillStyle = mono ? "rgba(0,0,0,0)" : "#9146ff";
+    g.beginPath(); g.roundRect(40 * k, 100 * k, 176 * k, 100 * k, 16 * k); g.fill();
+    if (mono) { g.globalCompositeOperation = "destination-out"; g.fillRect(40 * k, 92 * k, 176 * k, 8 * k); }
+    // отметка «готово» на передней стенке
+    g.strokeStyle = mono ? "#000" : "#9146ff"; g.lineWidth = 16 * k; g.lineCap = g.lineJoin = "round";
     if (mono) g.globalCompositeOperation = "destination-out";
-    g.beginPath(); g.moveTo(108 * k, 92 * k); g.lineTo(108 * k, 164 * k); g.lineTo(166 * k, 128 * k); g.closePath(); g.fill(); // кнопка «пуск»
+    g.beginPath(); g.moveTo(98 * k, 150 * k); g.lineTo(120 * k, 172 * k); g.lineTo(160 * k, 130 * k); g.stroke();
     return c.toDataURL("image/png");
   }
 
@@ -357,7 +392,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const perm = await desk.permissions.state().catch(() => ({}));
     if (perm["menu-bar"] === "granted") {
       desk.tray.set({ icon: drawIcon(64, true), title: w ? String(w) : "", toolTip: `Ждут публикации: ${w}`,
-        menu: [{ label: "Открыть склад", click: () => desk.window.show() }, { label: `Ждут публикации: ${w}`, enabled: false }] }).catch(() => {});
+        menu: [{ label: "Открыть базу", click: () => desk.window.show() }, { label: `Ждут публикации: ${w}`, enabled: false }] }).catch(() => {});
     }
     if (!loaded) return;
     // уведомление о новых роликах (сравнение с прошлым запуском)
