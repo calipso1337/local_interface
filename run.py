@@ -79,12 +79,12 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
         write_plan(work, channel, vod, cands, tr)
         log(f"  план для выбора моментов: {work / 'plan.md'}")
         return "plan"
-    if mode == "render":
+    if mode in ("render", "covers"):
         picks = json.loads((work / "picks.json").read_text())
         cands = []
         for p in picks:
             c = {"kind": "pick", "start": float(p["start"]), "end": float(p["end"]),
-                 "title": p["title"], "why": [p.get("why", "")]}
+                 "title": p["title"], "why": [p.get("why", "")], "cover": p.get("cover")}
             clip = next((x for x in clips if x["slug"] == p.get("clip")), None)
             if clip:
                 c.update(kind="clip", clip=clip)
@@ -102,6 +102,14 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
 
     day = vod["createdAt"][:10]
     out_dir = config.OUT / channel / day
+    if mode == "covers":            # только обложки к уже готовым роликам
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for n, c in enumerate(cands, 1):
+            try:
+                make_cover_only(c, n, pl, lay, work, out_dir)
+            except Exception as e:
+                log(f"     обложка {n:02d} — ошибка: {e}")
+        return "covers"
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
@@ -131,6 +139,25 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
     if not os.environ.get("KEEP_WORK"):
         shutil.rmtree(work, ignore_errors=True)  # большие временные файлы больше не нужны
     return f"ok {len(made)}"
+
+
+def make_cover_only(c, n, pl, lay, work, out_dir):
+    """Обложка к готовому ролику NN.mp4 (тот же момент и раскладка, без пересборки видео)."""
+    tmp = work / f"c{n:02d}"
+    tmp.mkdir(exist_ok=True)
+    try:
+        src, off = video.cut_piece(pl, c["start"], c["end"], tmp / "piece")
+        dur = c["end"] - c["start"]
+        sw, sh = render.probe(src)
+        frames = [layout.frame_at(src, off + dur * k, tmp / f"frame{i}.png") for i, k in enumerate((0.2, 0.5, 0.8))]
+        ml = layout.moment_layout(frames, lay)
+        blur = list(lay.get("blur") or [])
+        if lay.get("logos"):
+            blur += render.find_logos(src, off, dur, lay["logos"], sw, sh)
+        render.make_cover(src, off, dur, ml["mode"], ml.get("cam"), ml.get("face"), blur, sw, sh,
+                          c["title"].upper(), out_dir / f"{n:02d}_cover.jpg", c.get("cover"))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def make_one(c, n, pl, lay, work, out_dir):
@@ -181,7 +208,8 @@ def make_one(c, n, pl, lay, work, out_dir):
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
     render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
-                  blur=lay.get("blur"), logos=lay.get("logos"))
+                  blur=lay.get("blur"), logos=lay.get("logos"),
+                  cover_t=c.get("cover"))
     shutil.rmtree(tmp, ignore_errors=True)
     return {"n": n, "start": c["start"], "end": c["end"], "title": title, "dur": dur,
             "why": c["why"], "kind": c["kind"], "mode": mode, "quote": text[:160]}
@@ -239,7 +267,8 @@ def write_plan(work, channel, vod, cands, tr, n=30):
 def write_list(out_dir, channel, vod, made):
     lines = [f"# {channel} — {vod['createdAt'][:10]} — «{vod['title']}»", "",
              f"Запись: https://www.twitch.tv/videos/{vod['id']}  ",
-             f"Сделано: {datetime.now():%Y-%m-%d %H:%M}", "",
+             f"Сделано: {datetime.now():%Y-%m-%d %H:%M}  ",
+             "Обложка к каждому ролику — `NN_cover.jpg` (в TikTok: «Выбрать обложку» → «Загрузить»).", "",
              "| Файл | Таймкод в записи | Заголовок | Длит. | Почему смешно |",
              "|---|---|---|---|---|"]
     for m in made:
@@ -274,7 +303,7 @@ def main():
     ap.add_argument("--vod")
     ap.add_argument("--latest", action="store_true")
     ap.add_argument("--push", action="store_true")
-    ap.add_argument("--mode", choices=["auto", "plan", "render"], default="auto")
+    ap.add_argument("--mode", choices=["auto", "plan", "render", "covers"], default="auto")
     a = ap.parse_args()
 
     config.WORK.mkdir(parents=True, exist_ok=True)

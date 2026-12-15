@@ -1,5 +1,6 @@
 """Монтаж вертикального ролика 1080×1920: вебка сверху, игра снизу, заголовок, субтитры."""
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -205,10 +206,8 @@ def find_logos(src: Path, start: float, dur: float, templates, src_w: int, src_h
     return res
 
 
-def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int, src_h: int,
-           title: str, subs, out: Path, blur=None, logos=None):
-    """cam/face — доли кадра. mode: split (вебка+игра) или fullcam.
-    blur — места рекламных баннеров канала (доли кадра [x, y, w, h]), замазываются до любой обрезки."""
+def layout_vf(mode: str, cam, face, src_w: int, src_h: int):
+    """Фильтры раскладки 1080×1920 (вход [0:v], без [v] в конце) и высоты заголовка/субтитров."""
     ev = lambda v: int(v) // 2 * 2
     if mode == "split" and cam:
         cx, cy, cw, ch = cam[0] * src_w, cam[1] * src_h, cam[2] * src_w, cam[3] * src_h
@@ -245,6 +244,14 @@ def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int
         x = min(max(0, fxc - cw / 2), src_w - cw)
         vf = (f"[0:v]crop={ev(cw)}:{ev(src_h)}:{ev(x)}:0,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1,fps={config.FPS}")
         title_y, sub_y = 330, int(H * 0.72)
+    return vf, title_y, sub_y
+
+
+def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int, src_h: int,
+           title: str, subs, out: Path, blur=None, logos=None, cover_t=None):
+    """cam/face — доли кадра. mode: split (вебка+игра) или fullcam.
+    blur — места рекламных баннеров канала (доли кадра [x, y, w, h]), замазываются до любой обрезки."""
+    vf, title_y, sub_y = layout_vf(mode, cam, face, src_w, src_h)
     blur = list(blur or [])
     if logos:
         found = find_logos(src, start, dur, logos, src_w, src_h)
@@ -266,6 +273,127 @@ def render(src: Path, start: float, dur: float, mode: str, cam, face, src_w: int
            "-movflags", "+faststart", str(out)]
     subprocess.run(cmd, check=True)
     ass.unlink(missing_ok=True)
+    try:
+        make_cover(src, start, dur, mode, cam, face, blur, src_w, src_h, title,
+                   out.with_name(out.stem + "_cover.jpg"), cover_t)
+    except Exception as e:  # обложка не должна ломать ролик
+        print(f"      обложка не получилась: {e}", flush=True)
+
+
+# ---------- обложка ----------
+def pick_cover_time(src: Path, start: float, dur: float, tmp: Path) -> float:
+    """Самый «яркий» кадр: громкие места (крик/смех) с чётким лицом в кадре. Секунды от начала ролика."""
+    import cv2
+    import numpy as np
+    from . import layout
+    sr, win = 8000, 0.25
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
+                          "-i", str(src), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
+                         capture_output=True).stdout
+    a = np.frombuffer(raw[:len(raw) // 2 * 2], np.int16).astype(np.float32)
+    n = int(sr * win)
+    rms = np.sqrt((a[:len(a) // n * n].reshape(-1, n) ** 2).mean(1)) if len(a) >= n else np.zeros(1)
+    order = np.argsort(-rms)
+    cands = []
+    for i in order:                      # до 8 громких мест, не ближе 1 с, не в первые/последние 0.8 с
+        t = (i + 0.5) * win
+        if 0.8 <= t <= dur - 0.8 and all(abs(t - c) >= 1.0 for c in cands):
+            cands.append(t)
+        if len(cands) >= 8:
+            break
+    cands += [dur * k for k in (0.3, 0.5, 0.7)]
+    top = float(rms.max()) or 1.0
+    best, bs = dur * 0.4, -1.0
+    for k, t in enumerate(cands):
+        img = layout.frame_at(src, start + t, tmp / f"cov{k}.png")
+        if img is None:
+            continue
+        loud = float(rms[min(len(rms) - 1, int(t / win))]) / top
+        fs = layout.faces(img)
+        if fs:
+            x, y, w, h = [int(v) for v in fs[0][:4]]
+            roi = img[max(0, y):y + h, max(0, x):x + w]
+            sharp = cv2.Laplacian(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var() if roi.size else 0
+            sc = (0.5 + loud) * 2 * min(1.0, sharp / 120)
+        else:
+            sc = (0.5 + loud) * 0.6
+        if sc > bs:
+            best, bs = t, sc
+    return best
+
+
+def make_cover(src: Path, start: float, dur: float, mode: str, cam, face, blur, src_w: int, src_h: int,
+               title: str, out: Path, cover_t=None):
+    """Обложка 1080×1920 (jpg): лучший кадр, на нём крупно лицо стримера (игру не показываем),
+    + крупный заголовок без субтитров. Вебка во весь экран (большое лицо) — кадр 9:16 вокруг лица,
+    маленькая вебка — она крупно по центру на размытом фоне. Заголовок — в средней части
+    (сетка профиля TikTok показывает центр обложки 3:4)."""
+    tmp = out.parent / (out.stem + "_tmp")
+    tmp.mkdir(exist_ok=True)
+    try:
+        t = float(cover_t) if cover_t is not None else pick_cover_time(src, start, dur, tmp)
+        t = min(max(0.0, t), max(0.0, dur - 0.1))
+        from . import layout
+        img = layout.frame_at(src, start + t, tmp / "cover_src.png")
+        fs = layout.faces(img) if img is not None else []
+        ev = lambda v: int(v) // 2 * 2
+        if fs and fs[0][2] / src_w >= 0.05:      # лицо крупное (вебка во весь экран) — 9:16 крупным планом
+            fx, fy, fw, fh = [float(v) for v in fs[0][:4]]
+            ch = src_h * 0.84
+            cw = ch * 9 / 16
+            x = min(max(0, fx + fw / 2 - cw / 2), src_w - cw)
+            y = min(max(0, fy + fh / 2 - ch * 0.42), src_h - ch)
+            base_vf = (f"[0:v]crop={ev(cw)}:{ev(ch)}:{ev(x)}:{ev(y)},scale={W}:{H}:flags=lanczos,"
+                       f"unsharp=5:5:0.8:5:5:0,setsar=1")
+            mode, title_y = "fullcam", int(H * 0.66)
+        elif cam:                                # маленькая вебка — крупно по центру, вокруг найденного лица
+            cw_, ch_ = cam[2], cam[3]
+            if fs:
+                fx, fy, fw, fh = [float(v) for v in fs[0][:4]]
+                cx = (fx + fw / 2) / src_w - 0.40 * cw_
+                cy = (fy + fh / 2) / src_h - 0.48 * ch_
+                cam = [min(max(0, cx), 1 - cw_), min(max(0, cy), 1 - ch_), cw_, ch_]
+            mode = "camonly"
+            base_vf, title_y, _ = layout_vf(mode, cam, face, src_w, src_h)
+        else:
+            mode = "fullcam"
+            base_vf, title_y, _ = layout_vf(mode, cam, face, src_w, src_h)
+            title_y = int(H * 0.66)
+        bl = []                          # логотипы с временем: берём те, что видны в этот момент
+        for b in blur or []:
+            if isinstance(b, dict):
+                if b["t"][0] <= t <= b["t"][1]:
+                    bl.append(b["rect"])
+            else:
+                bl.append(b)
+        vf = base_vf
+        if bl:
+            vf = banner_blur(bl, src_w, src_h) + vf.replace("[0:v]", "[src]", 1)
+        y = title_y
+        y = min(max(y, 420), H - 480)
+        ass = tmp / "cover.ass"
+        size = int(config.TITLE_SIZE * 1.55)
+        ass.write_text(f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cover,{config.FONT_NAME},{size},&H0000F0FF,&H000000FF,&H00000000,&HA0000000,1,0,0,0,100,100,0,0,1,14,8,5,50,50,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Cover,,0,0,0,,{{\\pos({W // 2},{y})\\frz-2}}{esc(title)}
+""", encoding="utf-8")
+        vf += f",eq=saturation=1.12:contrast=1.05,ass={ass}:fontsdir={config.FONTS}[v]"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{start + t:.3f}", "-i", str(src),
+                        "-filter_complex", vf, "-map", "[v]", "-frames:v", "1", "-q:v", "2", str(out)], check=True)
+        print(f"      обложка: кадр {t:.1f} с -> {out.name}", flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def probe(path: Path) -> tuple[int, int]:
