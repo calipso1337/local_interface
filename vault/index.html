@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Склад нарезок</title>
-<meta name="claude:search" content="Хранилище готовых вертикальных роликов и материалов по папкам. Слева дерево папок, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
+<meta name="claude:search" content="Хранилище готовых вертикальных роликов, таблиц, текстов, файлов и ссылок на сайты по папкам. Слева сворачиваемое дерево папок, справа карточки видео с плеером, заголовком, описанием для публикации и кнопками копирования; можно отметить ролик как опубликованный. Похоже на медиатеку или менеджер контента для TikTok и Shorts.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
@@ -44,6 +44,13 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--ink)}
 .empty{padding:48px 20px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
 .note{grid-column:1/-1}
+.kind{align-self:flex-start}
+.fold{display:flex;align-items:center}
+.fold .tw{flex:none;width:28px;min-height:40px;border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;border-radius:8px;padding:0;font-size:17px;line-height:1}
+.fold .tw:hover{color:var(--ink)}
+.fold .tw:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.fold .sp{flex:none;width:28px}
+.fold .fb{flex:1}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 .hrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
@@ -51,7 +58,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .app .btn{background:#fff;color:#3b1d78;border-color:#fff}
 .app .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .btn:disabled{opacity:.6;cursor:progress}
-@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav button{width:auto;flex:none;white-space:nowrap}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav .fold{flex:none}nav button{width:auto;flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -86,6 +93,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
+  const KINDS = { video: "Ролик", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа" };
   const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1600); };
 
   // Папки: из путей роликов и из записей type:"folder" (пустые папки, порядок через order)
@@ -102,11 +110,18 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = x[i].localeCompare(y[i]); if (c) return c; } return x.length - y.length; });
     return { counts, keys };
   }
+  // Сворачивание папок: раскрытые запоминаются на этом устройстве
+  const OPEN = "sklad-open-folders";
+  let opened; try { opened = new Set(JSON.parse(localStorage.getItem(OPEN)) || []); } catch { opened = new Set(); }
+  const saveOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...opened])); } catch {} };
   function tree() {
     const { counts, keys } = folderPaths();
-    $("tree").innerHTML = `<button data-f="" class="${folder === "" ? "on" : ""}">Все<span>${content().length}</span></button>` +
-      keys.map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop();
-        return `<button data-f="${esc(k)}" class="${folder === k ? "on" : ""}" style="padding-inline-start:${10 + d * 16}px">${esc(name)}<span>${counts[k]}</span></button>`; }).join("");
+    const hasKids = k => keys.some(x => x.startsWith(k + " / "));
+    const visible = k => { const p = k.split(" / "); for (let i = 1; i < p.length; i++) if (!opened.has(p.slice(0, i).join(" / "))) return false; return true; };
+    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" ? "on" : ""}" data-f="">Все<span>${content().length}</span></button></div>` +
+      keys.filter(visible).map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop(), kids = hasKids(k), op = opened.has(k);
+        const tw = kids ? `<button class="tw" data-t="${esc(k)}" aria-expanded="${op}" aria-label="${op ? "Свернуть" : "Развернуть"} папку ${esc(name)}">${op ? "▾" : "▸"}</button>` : `<span class="sp"></span>`;
+        return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}">${esc(name)}<span>${counts[k]}</span></button></div>`; }).join("");
   }
 
   function norm(it) { return String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean).join(" / "); }
@@ -114,7 +129,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   function render() {
     const q = $("q").value.trim().toLowerCase(), st = $("st").value;
     const list = content().filter(it => (!folder || norm(it) === folder || norm(it).startsWith(folder + " / ")) &&
-      (!st || (st === "pub") === (it.status === "опубликовано")) &&
+      (!st || it.type === "video" && (st === "pub") === (it.status === "опубликовано")) &&
       (!q || [it.title, it.caption, it.why, it.folder].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
     shown = list;
@@ -127,22 +142,34 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
       const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
       const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
         src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
-      const isPub = it.status === "опубликовано";
-      return `<article class="card ${it.type === "video" ? "" : "note"}" data-id="${esc(it._id)}">${media}<div class="body">
+      const isPub = it.status === "опубликовано", kind = KINDS[it.type] || "Материал";
+      const isLink = it.type === "link" || (url && url.startsWith("https://"));
+      const fileBtn = !url ? "" : isLink ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Открыть сайт</a>`
+        : desk?.fs ? `<button class="btn" data-save>Скачать</button>`
+        : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener"${it.type === "video" ? "" : ` download="${esc(it.fileName || "")}"`}>${it.type === "video" ? "Файл" : "Открыть файл"}</a>`;
+      return `<article class="card ${it.type === "note" ? "note" : ""}" data-id="${esc(it._id)}">${media}<div class="body">
+        ${it.type !== "video" ? `<span class="tag kind">${esc(kind)}${it.fileName ? " · " + esc(it.fileName) : ""}</span>` : ""}
         <h3>${esc(it.title)}</h3>
         ${meta ? `<div class="meta">${meta}</div>` : ""}
         ${it.caption ? `<div class="cap">${esc(it.caption)}</div>` : ""}
         ${it.why ? `<div class="why">${esc(it.why)}</div>` : ""}
         <div class="row">
           ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
-          ${it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
-          ${url ? (desk?.fs ? `<button class="btn" data-save>Скачать</button>` : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Файл</a>`) : ""}
+          ${it.caption ? `<button class="btn" data-copy="caption">${it.type === "video" ? "Копировать описание" : "Копировать текст"}</button>` : ""}
+          ${fileBtn}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
         </div></div></article>`;
     }).join("");
   }
 
-  $("tree").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; folder = b.dataset.f; tree(); render(); });
+  $("tree").addEventListener("click", e => {
+    const t = e.target.closest("[data-t]");
+    if (t) { const k = t.dataset.t; opened.has(k) ? opened.delete(k) : opened.add(k); saveOpen(); tree();
+      $("tree").querySelector(`[data-t="${CSS.escape(k)}"]`)?.focus(); return; }
+    const b = e.target.closest("[data-f]"); if (!b) return;
+    folder = b.dataset.f;
+    if (folder) { opened.add(folder); saveOpen(); }      // выбранная папка раскрывается
+    tree(); render(); });
   $("q").addEventListener("input", render);
   $("st").addEventListener("change", render);
   $("grid").addEventListener("click", async e => {
@@ -170,12 +197,12 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const waiting = () => items.filter(i => i.type === "video" && i.status !== "опубликовано").length;
 
   async function saveOne(it, dir) {
-    const url = safeUrl(it.url); if (!url) throw new Error("у ролика нет файла");
+    const url = safeUrl(it.url); if (!url || !url.startsWith("/_blob/")) throw new Error("у записи нет файла");
     const r = await fetch(url); if (!r.ok) throw new Error("файл не скачался (" + r.status + ")");
     const bytes = new Uint8Array(await r.arrayBuffer());
     await desk.fs.mkdir(dir, { recursive: true });
     const n = it.order != null ? String(it.order).padStart(2, "0") + " " : "";
-    const file = dir + "/" + cleanName(n + (it.title || "ролик")) + ".mp4";
+    const file = dir + "/" + (it.type === "video" ? cleanName(n + (it.title || "ролик")) + ".mp4" : cleanName(it.fileName || it.title || "файл"));
     await desk.fs.writeFile(file, bytes);
     return file;
   }
