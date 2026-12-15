@@ -43,7 +43,7 @@ python run.py               # авто-режим (без Claude, заголов
 Артефакт «Склад нарезок»: slug `8ab49a31-4ba5-4f2f-99e7-b8334a17e8bc`, https://claude.ai/artifact/J8RQMiiKAAG789AUR4RYmy
 (страница — `vault/index.html`). Видео — ассеты (upload_asset, до 32 МБ на файл: больше — пережать двухпроходным
 libx264 до ~29 МБ). Записи — db, коллекция `items`, документ на ролик:
-`{folder:"Нарезки/КАНАЛ/ДАТА", type:"video", channel, date, title, caption (описание для TikTok с хэштегами),
+`{folder:"Данил/ТикТок/Нарезки/КАНАЛ/ДАТА", type:"video", channel, date, title, caption (описание для TikTok с хэштегами),
 why, source:"https://www.twitch.tv/videos/VOD?t=Ns", timecode:"Ч:ММ:СС", duration, url:"/_blob/ID", order, status:"готово", addedAt}`.
 Папка — любой путь через «/», сюда можно складывать данные и из других задач (type:"note" — без видео).
 Статус «опубликовано» владелец ставит сам кнопкой.
