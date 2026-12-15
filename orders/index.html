@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Радар заказов</title>
+<meta name="claude:search" content="Рабочая таблица заказов с фриланс-бирж FL.ru и Kwork: задание, бюджет, срок, заказчик и способы связи. Новые заказы добавляются, а закрытые на бирже и устаревшие убираются сами. Строка раскрывается в полный текст задания с кнопками открыть заказ, профиль заказчика и копировать контакты; у каждого заказа статус и заметка. Биржи проверяются автоматически раз в час. Похоже на CRM или канбан откликов для фрилансера, ставится как программа на компьютер.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f0ea,#121113);--card:light-dark(#fff,#1d1b1f);--ink:light-dark(#17151a,#f2eff4);--mute:light-dark(#6a6470,#a59eab);--line:light-dark(#e2ddd4,#2c2930);--acc:#e8492a;--acc2:light-dark(#ffe1d8,#3a1d16);--ok:#1f9d55;--work:#2f6fe4;--no:light-dark(#9a949f,#6d6772)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:22px max(4vw,16px) 18px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;max-width:1500px;margin:auto}
+header h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800}
+header p{margin:6px 0 0;font-size:15px;opacity:.9}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
+.stats b{font-size:26px;display:block;line-height:1.1}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 48px;max-width:1500px;margin:auto}
+aside h2{font-size:13px;color:var(--mute);font-weight:600;margin:18px 0 8px}
+aside h2:first-child{margin-top:0}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px}
+nav button span{color:var(--mute);font-size:14px}
+nav button.on{background:var(--acc2);font-weight:600}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.src{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;font-size:14px}
+.src label{color:var(--mute);font-size:13px}
+.src input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.src small{color:var(--mute);font-size:13px;line-height:1.4}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar input,.bar select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.bar input{flex:1 1 220px}
+.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[disabled]{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:start;padding:10px 14px;border-bottom:1px solid var(--line)}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.o{cursor:pointer}
+tr.o:hover td{background:light-dark(#faf8f4,#232027)}
+tr.o.open td{background:var(--acc2);border-bottom-color:transparent}
+tr.o.st-no td{opacity:.55}
+.t{font-weight:800;font-size:17px;line-height:1.25}
+.sub{font-size:13px;color:var(--mute);margin-top:4px}
+.money{font-weight:800;white-space:nowrap}
+.money small{display:block;font-weight:400;color:var(--mute);font-size:13px;white-space:normal}
+.who{font-size:15px}
+.who .sub{margin-top:2px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acc2);margin:4px 4px 0 0;overflow-wrap:anywhere}
+.pill{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;color:#fff;background:var(--acc)}
+.pill.wrote{background:var(--ok)}.pill.work{background:var(--work)}.pill.no{background:var(--no)}
+tr.d td{background:var(--acc2);padding-top:0}
+.det{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.task{font:inherit;white-space:pre-wrap;background:var(--card);border-radius:10px;padding:14px;font-size:15px;max-height:420px;overflow:auto;margin:0}
+.side{display:grid;gap:12px;align-content:start}
+.side h3{margin:0;font-size:13px;color:var(--mute);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.contact{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:10px;padding:6px 6px 6px 12px}
+.contact span{flex:1;overflow-wrap:anywhere;font-weight:600}
+.warn{font-size:13px;color:var(--mute);line-height:1.4}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{font:inherit;font-size:16px;width:100%;min-height:80px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);resize:vertical}
+.empty{padding:48px 20px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.show{opacity:1}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.det{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav button{width:auto;flex:none;white-space:nowrap}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.o{display:grid;padding-block:10px}.stack tr.o td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(8em + 14px);text-align:start}.stack tr.o td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack tr.o td:first-child{padding-inline-start:14px}.stack tr.o td:first-child::before{display:none}.stack tr.o{border-bottom:1px solid var(--line)}.stack tr.d,.stack tr.d td{display:block}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>Радар заказов</h1><p>Презентации и КП · Telegram-боты · сайты на Тильде — FL.ru и Kwork</p><p id="last"></p></div>
+    <div class="stats" id="stats"><div><b>—</b>загрузка…</div></div>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <h2>Статус</h2>
+    <nav id="fst"></nav>
+    <h2>Биржа</h2>
+    <nav id="fsrc"></nav>
+    <h2>Откуда брать заказы</h2>
+    <div class="src" id="srcbox">
+      <small>Радар на компьютере складывает заказы в orders.csv, а закрытые — в closed.csv. Откройте любой из них: новые заказы добавятся, закрытые уйдут. Заказы старше 7 дней и с истёкшим сроком на Kwork убираются сами.</small>
+      <label class="btn" for="file">Открыть orders.csv или closed.csv</label>
+      <input type="file" id="file" accept=".csv,text/csv" hidden>
+    </div>
+  </aside>
+  <main>
+    <div class="bar">
+      <input id="q" type="search" placeholder="Поиск по заданию, заказчику, контактам" aria-label="Поиск">
+      <select id="sort" aria-label="Сортировка">
+        <option value="new">Сначала новые</option>
+        <option value="money">Сначала дорогие</option>
+      </select>
+    </div>
+    <div id="out"></div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack tr.o td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+  const KEEP_DAYS = 7;              // как «хранить заказы в таблице, дней» в settings.txt радара
+  const STATUS = [["new","Новый"],["wrote","Написал"],["work","В работе"],["no","Не беру"]];
+  const SNAME = Object.fromEntries(STATUS);
+  let orders = [], loaded = false, db = null, desk = null, fst = "", fsrc = "", openId = "";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : "";
+  const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2200); };
+  const rub = n => Number(n).toLocaleString("ru-RU") + " ₽";
+  const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  // Ссылка для контакта: t.me, wa.me, vk, почта, телефон
+  function contactLink(c) {
+    if (/^@[A-Za-z]/.test(c)) return "https://t.me/" + c.slice(1);
+    if (/^(https?:\/\/)?(t\.me|telegram\.me|wa\.me|vk\.com|vk\.ru)\//.test(c)) return c.startsWith("http") ? c : "https://" + c;
+    return "";
+  }
+
+  function nav() {
+    const cnt = k => orders.filter(o => (o.status || "new") === k).length;
+    $("fst").innerHTML = `<button data-v="" class="${fst === "" ? "on" : ""}">Все<span>${orders.length}</span></button>` +
+      STATUS.map(([k, n]) => `<button data-v="${k}" class="${fst === k ? "on" : ""}">${n}<span>${cnt(k)}</span></button>`).join("");
+    const sc = s => orders.filter(o => o.src === s).length;
+    $("fsrc").innerHTML = [["", "Все", orders.length], ["fl", "FL.ru", sc("fl")], ["kwork", "Kwork", sc("kwork")]]
+      .map(([k, n, c]) => `<button data-v="${k}" class="${fsrc === k ? "on" : ""}">${n}<span>${c}</span></button>`).join("");
+    const by = k => cnt(k), money = orders.filter(o => (o.status || "new") !== "no").reduce((a, o) => a + (Number(o.budgetNum) || 0), 0);
+    $("stats").innerHTML = `<div><b>${by("new")}</b>новых</div><div><b>${by("wrote")}</b>написал</div><div><b>${by("work")}</b>в работе</div><div><b>${money ? rub(money) : "—"}</b>бюджет в игре</div>`;
+  }
+
+  function detail(o) {
+    const contacts = (o.contacts || []).map(c => {
+      const href = safeUrl(contactLink(c));
+      return `<div class="contact"><span>${esc(c)}</span>${href ? `<a class="btn" href="${esc(href)}">Написать</a>` : ""}<button class="btn" data-copy="${esc(c)}">Копировать</button></div>`;
+    }).join("");
+    const url = safeUrl(o.url), prof = safeUrl(o.clientUrl);
+    return `<tr class="d"><td colspan="4"><div class="det">
+      <div><div class="side"><h3>Что нужно сделать</h3><pre class="task">${esc(o.task || "Описания нет — откройте заказ на бирже.")}</pre></div></div>
+      <div class="side">
+        <h3>Связаться</h3>
+        <div class="row">${url ? `<a class="btn main" href="${esc(url)}">Откликнуться на ${o.src === "fl" ? "FL.ru" : "Kwork"}</a>` : ""}${prof ? `<a class="btn" href="${esc(prof)}">Профиль заказчика</a>` : ""}</div>
+        ${contacts || `<div class="warn">Своих контактов заказчик в тексте не оставил — пишите через отклик на бирже.</div>`}
+        ${contacts ? `<div class="warn">Контакты заказчик написал сам. Биржи запрещают уводить сделку мимо них — за это могут заблокировать аккаунт.</div>` : ""}
+        <h3>Статус</h3>
+        <div class="seg">${STATUS.map(([k, n]) => `<button class="btn ${(o.status || "new") === k ? "on" : ""}" data-st="${k}">${n}</button>`).join("")}</div>
+        <h3><label for="note-${esc(o._id)}">Заметка</label></h3>
+        <textarea id="note-${esc(o._id)}" data-note placeholder="Что написал, о чём договорились, когда напомнить">${esc(o.note || "")}</textarea>
+      </div></div></td></tr>`;
+  }
+
+  function render() {
+    nav();
+    const q = $("q").value.trim().toLowerCase(), sort = $("sort").value;
+    const list = orders.filter(o => (!fst || (o.status || "new") === fst) && (!fsrc || o.src === fsrc) &&
+      (!q || [o.title, o.task, o.client, o.clientInfo, (o.contacts || []).join(" ")].join(" ").toLowerCase().includes(q)))
+      .sort(sort === "money" ? (a, b) => (Number(b.budgetNum) || 0) - (Number(a.budgetNum) || 0) : (a, b) => (b.addedAt || 0) - (a.addedAt || 0) || String(b.id).localeCompare(String(a.id)));
+    if (!list.length) {
+      $("out").innerHTML = `<div class="empty">${orders.length ? "Под этот фильтр заказов нет" : "Заказов пока нет. Откройте orders.csv из папки радара — или установите программу, и она будет забирать их сама."}</div>`;
+      return;
+    }
+    $("out").innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Задание</th><th>Бюджет</th><th>Заказчик и контакты</th><th>Статус</th></tr></thead><tbody>` +
+      list.map(o => {
+        const st = o.status || "new", isOpen = openId === o._id;
+        return `<tr class="o st-${st} ${isOpen ? "open" : ""}" data-id="${esc(o._id)}" tabindex="0" aria-expanded="${isOpen}">
+          <td><div class="t">${esc(o.title)}</div><div class="sub">${o.src === "fl" ? "FL.ru" : "Kwork"} · ${esc(o.added || "")} · срок: ${esc(o.deadline || "не указан")}</div></td>
+          <td class="money">${o.budgetNum ? rub(o.budgetNum) : "—"}${o.budget && o.budget !== rub(o.budgetNum).replace(/\u00a0/g, " ") ? `<small>${esc(o.budget)}</small>` : ""}</td>
+          <td class="who">${esc(o.client || (o.src === "fl" ? "Имя скрыто биржей" : "—"))}${o.clientInfo ? `<div class="sub">${esc(o.clientInfo)}</div>` : ""}${(o.contacts || []).map(c => `<span class="chip">${esc(c)}</span>`).join("")}</td>
+          <td><span class="pill ${st}">${SNAME[st] || st}</span>${o.closed ? `<div class="sub">Закрыт на бирже: ${esc(o.closed)}</div>` : ""}</td></tr>` + (isOpen ? detail(o) : "");
+      }).join("") + `</tbody></table></div>`;
+  }
+
+  // ---- CSV радара (разделитель «;», кавычки, переносы строк внутри полей)
+  function parseCsv(text) {
+    text = text.replace(/^\uFEFF/, "");
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ";") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    const head = rows.shift() || [];
+    return rows.filter(r => r.length > 2).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || "").trim()])));
+  }
+  function fromRow(r) {
+    const src = /kwork/i.test(r["Биржа"]) ? "kwork" : "fl";
+    const url = r["Ссылка"] || "";
+    const id = r["Номер"] || (url.match(/projects\/(\d+)/) || [])[1] || "";
+    const when = t => { const m = (t || "").match(/(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; };
+    return { _id: src + "-" + id, data: {
+      src, id, title: r["Задание"] || "", budget: r["Бюджет"] || "", budgetNum: Number(r["Бюджет, ₽ (число)"]) || 0,
+      deadline: r["Срок"] || "", client: r["Заказчик"] || "", clientInfo: r["О заказчике"] || "", clientUrl: r["Профиль заказчика"] || "",
+      contacts: (r["Контакты из текста"] || "").split(";").map(s => s.trim()).filter(Boolean),
+      task: r["Что сделать"] || r["Описание"] || "", url, added: r["Добавлен"] || "",
+      addedAt: when(r["Добавлен"]) || Date.now(), expiresAt: when(r["Актуален до"]), status: "new", note: "" } };
+  }
+  async function importCsv(text, quiet) {
+    if (!db) { toast("База недоступна — войдите в аккаунт Claude"); return 0; }
+    if (!loaded) { if (!quiet) toast("База ещё загружается — попробуйте через пару секунд"); return 0; }
+    const have = new Set(orders.map(o => o._id)); let added = 0;
+    for (const r of parseCsv(text)) {
+      const { _id, data } = fromRow(r);
+      if (!data.id || have.has(_id)) continue;
+      try { await db.doc("orders/" + _id).set(data); have.add(_id); added++; } catch { toast("Не удалось сохранить заказ: записывать может только владелец"); break; }
+    }
+    if (added || !quiet) toast(added ? `Добавлено заказов: ${added}` : "Новых заказов в файле нет");
+    if (added) notify(`Новых заказов: ${added}`);
+    return added;
+  }
+  // Неактуальные: «Новый» и «Не беру» удаляются, «Написал»/«В работе» остаются с пометкой
+  const mine = o => ["wrote", "work"].includes(o.status);
+  async function retire(o, reason) {
+    if (!db || !o) return false;
+    try {
+      if (mine(o)) { if (!o.closed) await db.doc("orders/" + o._id).update({ closed: reason }); return false; }
+      await db.doc("orders/" + o._id).delete(); return true;
+    } catch { return false; }
+  }
+  let cleaning = false;
+  async function cleanup() {
+    if (!db || !loaded || cleaning) return; cleaning = true;
+    const now = Date.now(); let n = 0;
+    for (const o of orders.slice()) {
+      const reason = o.expiresAt && o.expiresAt < now ? "истёк срок приёма откликов"
+        : o.addedAt && now - o.addedAt > KEEP_DAYS * 864e5 ? `старше ${KEEP_DAYS} дн.` : "";
+      if (reason && await retire(o, reason)) n++;
+    }
+    cleaning = false;
+    if (n) toast(`Убрано неактуальных заказов: ${n}`);
+  }
+  async function applyClosed(text) {
+    if (!loaded) return 0; let n = 0;
+    for (const r of parseCsv(text)) {
+      const src = /kwork/i.test(r["Биржа"]) ? "kwork" : "fl";
+      const o = orders.find(x => x._id === src + "-" + r["Номер"]);
+      if (o && await retire(o, r["Причина"] || "закрыт на бирже")) n++;
+    }
+    return n;
+  }
+  setInterval(cleanup, 10 * 60000);
+
+  $("file").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const text = await f.text();
+    if (/closed/i.test(f.name) || /^\uFEFF?Убран;/.test(text)) { const n = await applyClosed(text); toast(n ? `Убрано закрытых заказов: ${n}` : "Закрытых заказов в таблице нет"); }
+    else await importCsv(text, false);
+    e.target.value = "";
+  });
+
+  // ---- события таблицы
+  $("fst").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { fst = b.dataset.v; render(); } });
+  $("fsrc").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { fsrc = b.dataset.v; render(); } });
+  $("q").addEventListener("input", render);
+  $("sort").addEventListener("change", () => { store.set("radar-sort", $("sort").value); render(); });
+  $("sort").value = store.get("radar-sort", "new");
+  const toggle = tr => { openId = openId === tr.dataset.id ? "" : tr.dataset.id; render(); };
+  $("out").addEventListener("click", async e => {
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите вручную"); } return; }
+    const sb = e.target.closest("[data-st]");
+    if (sb) {
+      const o = orders.find(x => x._id === openId); if (!o || !db) return;
+      try { await db.doc("orders/" + o._id).update({ status: sb.dataset.st }); } catch { toast("Не удалось сохранить статус"); }
+      return;
+    }
+    if (e.target.closest("a,textarea,button")) return;
+    const tr = e.target.closest("tr.o"); if (tr) toggle(tr);
+  });
+  $("out").addEventListener("keydown", e => { const tr = e.target.closest("tr.o"); if (tr && (e.key === "Enter" || e.key === " ") && e.target === tr) { e.preventDefault(); toggle(tr); } });
+  $("out").addEventListener("change", async e => {
+    if (!e.target.matches("[data-note]")) return;
+    const o = orders.find(x => x._id === openId); if (!o || !db) return;
+    try { await db.doc("orders/" + o._id).update({ note: e.target.value }); toast("Заметка сохранена"); } catch { toast("Не удалось сохранить заметку"); }
+  });
+
+  render();
+
+  // ---- база
+  (async () => {
+    db = await window.claude?.use?.("db");
+    if (!db) { $("stats").innerHTML = "<div><b>!</b>база недоступна — войдите в аккаунт</div>"; return; }
+    const timer = setTimeout(() => { if (!orders.length) $("stats").innerHTML = "<div><b>…</b>база отвечает медленно</div>"; }, 10000);
+    try {
+      db.doc("meta/last").onSnapshot(sn => {
+        if (!sn.exists) { $("last").textContent = "Облачная проверка ещё не запускалась"; return; }
+        const m = sn.data(), err = (m.errors || []).length;
+        $("last").textContent = `Биржи проверяются сами раз в час · последняя проверка ${m.at || "—"}: новых ${m.added ?? 0}, убрано ${m.removed ?? 0}`
+          + (err ? ` · ${m.errors.join("; ")}` : "");
+      }, () => {});
+    } catch {}
+    db.collection("orders").onSnapshot(snap => {
+      clearTimeout(timer);
+      const focused = document.activeElement?.matches?.("[data-note]");
+      orders = snap.docs.map(d => ({ ...d.data(), _id: d.id }));
+      if (!snap.metadata?.fromCache && !loaded) { loaded = true; cleanup(); }
+      if (!focused) render(); else nav();
+      tray();
+    }, () => { clearTimeout(timer); $("stats").innerHTML = "<div><b>!</b>ошибка загрузки базы</div>"; });
+  })();
+
+  // ---- значок в трее и уведомления (только в установленной программе)
+  let perms = {};
+  async function notify(body) {
+    if (perms.notifications === "granted") desk?.notification?.show({ body }).catch(() => {});
+  }
+  async function tray() {
+    if (!desk?.tray) return;
+    perms = await desk.permissions.state().catch(() => ({})) || {};
+    const n = orders.filter(o => (o.status || "new") === "new").length;
+    desk.app.dock.setBadge(n ? String(n) : "").catch(() => {});
+    if (perms["menu-bar"] === "granted")
+      desk.tray.set({ icon: drawIcon(64), iconIsTemplate: false, title: n ? String(n) : "", toolTip: `Новых заказов: ${n}`,
+        menu: [{ label: "Открыть радар", click: () => desk.window.show() }, { label: `Новых заказов: ${n}`, enabled: false }] }).catch(() => {});
+    const nb = $("perm"); if (nb) nb.hidden = perms.notifications === "granted" && perms["menu-bar"] === "granted";
+  }
+
+  // ---- программа на компьютере: сама читает orders.csv и запускает радар
+  function drawIcon(size = 256) {
+    const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+    g.fillStyle = "#e8492a"; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 10;
+    for (const r of [44, 78, 108]) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 108, -Math.PI / 2, -Math.PI / 10); g.closePath(); g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 12; g.lineCap = "round"; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 108 * Math.cos(-Math.PI / 10), 128 + 108 * Math.sin(-Math.PI / 10)); g.stroke();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(170, 88, 13, 0, Math.PI * 2); g.fill();
+    if (size === 256) return c.toDataURL("image/png");
+    const s2 = document.createElement("canvas"); s2.width = s2.height = size; s2.getContext("2d").drawImage(c, 0, 0, size, size);
+    return s2.toDataURL("image/png");
+  }
+  (async () => {
+    desk = await window.claude?.use?.("desktop");
+    if (!desk?.fs) {
+      const st = await desk?.install?.state?.().catch(() => "unavailable");
+      if (st === "available" || (st === "installed" && desk.install.open)) {
+        const b = document.createElement("button"); b.className = "btn main";
+        b.textContent = st === "installed" ? "Открыть программу" : "Установить как программу";
+        b.onclick = () => desk.install[st === "installed" ? "open" : "request"]().catch(() => toast("Не получилось"));
+        const s = document.createElement("small"); s.textContent = "Программа на компьютере сама забирает orders.csv из папки радара и может запускать проверку бирж.";
+        $("srcbox").append(s, b);
+      }
+      return;
+    }
+    desk.app.dock.setIcon(drawIcon()).catch(() => {});
+    const win = (await desk.os.platform().catch(() => "")) === "win32";
+    const box = $("srcbox");
+    box.innerHTML = `<label for="dir">Папка радара</label><input id="dir" spellcheck="false">
+      <div class="row"><button class="btn" id="sync">Забрать из папки</button><button class="btn main" id="run">Проверить биржи</button></div>
+      <small id="dst">Нажмите «Забрать из папки» — программа спросит разрешение на доступ к файлам. Дальше она сверяется с папкой сама каждые 2 минуты; окно можно свернуть.</small>
+      <button class="btn" id="perm" hidden>Включить уведомления и значок в трее</button>`;
+    $("perm").onclick = async () => {
+      const r = await desk.permissions.request(["notifications", "menu-bar"]).catch(() => null);
+      if (r && (r.notifications === "denied" || r["menu-bar"] === "denied")) desk.permissions.manage().catch(() => {});
+      tray();
+    };
+    $("dir").value = store.get("radar-dir", win ? "C:\\radar" : "~/radar");
+    $("dir").addEventListener("change", () => store.set("radar-dir", $("dir").value.trim()));
+    const sep = () => win ? "\\" : "/";
+    const csvPath = () => $("dir").value.trim().replace(/[\\/]+$/, "") + sep() + "orders.csv";
+    async function sync(quiet) {
+      try {
+        if (!(await desk.fs.exists(csvPath()))) { $("dst").textContent = "В этой папке пока нет orders.csv — радар создаст его при первой находке."; return; }
+        const n = await importCsv(await desk.fs.readFile(csvPath(), "utf8"), quiet);
+        const cp = csvPath().replace(/orders\.csv$/, "closed.csv");
+        const gone = (await desk.fs.exists(cp)) ? await applyClosed(await desk.fs.readFile(cp, "utf8")) : 0;
+        if (gone && !quiet) toast(`Убрано закрытых заказов: ${gone}`);
+        $("dst").textContent = `Сверено с папкой радара в ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}` + (n ? `, новых: ${n}` : "") + (gone ? `, убрано: ${gone}` : "");
+      } catch (err) { $("dst").textContent = "Не могу прочитать папку: " + String(err.message || err).slice(0, 120); }
+    }
+    $("sync").onclick = () => sync(false);
+    $("run").onclick = async () => {
+      const b = $("run"); b.disabled = true; b.textContent = "Проверяю…";
+      const cwd = $("dir").value.trim(), cmd = win ? "python radar.py --now || py radar.py --now" : "python3 radar.py --now";
+      try {
+        const r = await desk.childProcess.exec(cmd, { cwd, timeout: 180000 });
+        if (r.code !== 0) $("dst").textContent = "Радар ответил ошибкой: " + (r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160);
+        await sync(false);
+      } catch (err) { $("dst").textContent = "Не удалось запустить радар: " + String(err.message || err).slice(0, 120); }
+      b.disabled = false; b.textContent = "Проверить биржи";
+    };
+    // Если доступ к файлам уже разрешён — сверяемся сами каждые 2 минуты
+    const auto = async () => { if ((await desk.permissions.state("full-access").catch(() => "")) === "granted") sync(true); };
+    setTimeout(auto, 3000); setInterval(auto, 120000);
+    tray(); setInterval(tray, 60000);
+  })();
+}
+</script>
+</body>
+</html>
