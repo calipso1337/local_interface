@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Рабочая база</title>
-<meta name="claude:search" content="Общая рабочая база для материалов, сделанных вместе с Claude: ролики, таблицы, тексты, сайты и файлы программ по папкам, плюс встроенные программы, например радар заказов с фриланс-бирж. Главная страница с плитками программ и цветными плитками папок, список недавно добавленного; внутри папок — вложенные папки, путь и кнопка «Назад». Похоже на файловый менеджер или рабочий стол; можно установить как программу на компьютер.">
+<meta name="claude:search" content="Общая рабочая база для материалов, сделанных вместе с Claude: ролики, картинки, таблицы, тексты, сайты и файлы программ по папкам, плюс встроенные программы, например радар заказов с фриланс-бирж. Главная страница с плитками программ и цветными плитками папок, список недавно добавленного; внутри папок — вложенные папки, путь и кнопка «Назад». Похоже на файловый менеджер или рабочий стол; можно установить как программу на компьютер.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
@@ -30,6 +30,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 .bar input{flex:1 1 220px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img.pic{width:100%;aspect-ratio:3/4;background:var(--bg);display:block;object-fit:contain;cursor:zoom-in}
 .card video{width:100%;aspect-ratio:9/16;background:#000;display:block;object-fit:contain}
 .body{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
 .card h3{margin:0;font-size:19px;line-height:1.2;font-weight:800}
@@ -144,7 +145,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || u.startsWith("/_blob/"))) ? u : "";
-  const KINDS = { video: "Ролик", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа" };
+  const KINDS = { video: "Ролик", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа", image: "Картинка" };
   const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), Math.min(5000, 1200 + t.length * 45)); };
 
   const PALETTE = ["#ff7a45", "#14a89a", "#9146ff", "#e8a317", "#e8457a", "#3b82f6"];
@@ -161,6 +162,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     program: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="2"/>',
+    image: '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8"/><path d="M5 18l5-5 3 3 2.5-2.5L19 17v1z"/>',
     note: '<path d="M5 4h14v12l-4 4H5zM15 20v-4h4" fill="none" stroke="currentColor" stroke-width="2"/>' };
   const typeIcon = t => `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${TYPE_ICON[t] || TYPE_ICON.file}</svg>`;
 
@@ -256,8 +258,9 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     }
     const list2 = cards;
     $("grid").innerHTML = list2.map(it => {
-      const url = safeUrl(it.url), src = safeUrl(it.source);
-      const media = it.type === "video" && url ? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>` : "";
+      const url = safeUrl(it.url), src = safeUrl(it.source), cover = safeUrl(it.cover);
+      const media = it.type === "video" && url ? `<video src="${esc(url)}"${cover ? ` poster="${esc(cover)}"` : ""} controls playsinline preload="metadata"></video>`
+        : it.type === "image" && url ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="pic" src="${esc(url)}" alt="${esc(it.title || it.fileName || "")}" loading="lazy"></a>` : "";
       const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
         src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
       const isPub = it.status === "опубликовано", kind = KINDS[it.type] || "Материал";
@@ -275,6 +278,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
           ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
           ${it.caption ? `<button class="btn" data-copy="caption">${it.type === "video" ? "Копировать описание" : "Копировать текст"}</button>` : ""}
           ${fileBtn}
+          ${cover ? `<a class="btn" href="${esc(cover)}" target="_blank" rel="noopener" download="${esc(cleanName(it.title || "обложка"))}.jpg">Обложка</a>` : ""}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
         </div></div></article>`;
     }).join("");
