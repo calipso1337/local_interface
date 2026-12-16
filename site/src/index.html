@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Рабочая база</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239146ff'/%3E%3Cpath d='M10 20a4 4 0 0 1 4-4h12l4 4h20a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f0ea,#121113);--card:light-dark(#fff,#1d1b1f);--ink:light-dark(#17151a,#f2eff4);--mute:light-dark(#6a6470,#a59eab);--line:light-dark(#e2ddd4,#2c2930);--acc:#9146ff;--acc2:light-dark(#e8ddff,#2d2240);--ok:#1f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:22px max(4vw,16px) 18px}
+header h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:12px;font-size:15px}
+.stats b{font-size:26px;display:block;line-height:1.1}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 48px;max-width:1500px;margin:auto}
+aside h2,.bar h2{font-size:13px;color:var(--mute);font-weight:600;margin:0 0 8px}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px}
+nav button span{color:var(--mute);font-size:14px}
+nav button.on{background:var(--acc2);font-weight:600}
+nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar input,.bar select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.bar input{flex:1 1 220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img.pic{width:100%;aspect-ratio:3/4;background:var(--bg);display:block;object-fit:contain;cursor:zoom-in}
+.card video{width:100%;aspect-ratio:9/16;background:#000;display:block;object-fit:contain}
+.body{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card h3{margin:0;font-size:19px;line-height:1.2;font-weight:800}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta a{color:var(--acc)}
+.cap{white-space:pre-wrap;font-size:15px;background:var(--bg);border-radius:10px;padding:10px}
+.why{font-size:14px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.pub{background:var(--ok);border-color:var(--ok);color:#fff}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--ink)}
+.empty{padding:48px 20px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
+.note{grid-column:1/-1}
+.kind{align-self:flex-start}
+.fold{display:flex;align-items:center}
+.fold .tw{flex:none;width:28px;min-height:40px;border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;border-radius:8px;padding:0;font-size:17px;line-height:1}
+.fold .tw:hover{color:var(--ink)}
+.fold .tw:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.fold .sp{flex:none;width:28px}
+.fold .fb{flex:1}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+.app{display:flex;flex-wrap:wrap;gap:8px}
+.app .btn{background:#fff;color:#3b1d78;border-color:#fff}
+.app .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.btn:disabled{opacity:.6;cursor:progress}
+.fb{align-items:center}
+.fb .nm{display:flex;align-items:center;gap:8px;color:inherit;font-size:inherit}
+.fi{width:20px;height:17px;flex:none}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:0 0 16px;font-size:15px}
+.crumb button{font:inherit;border:0;background:none;color:var(--mute);cursor:pointer;padding:6px 8px;border-radius:8px;min-height:36px}
+.crumb button:hover{color:var(--ink);background:var(--acc2)}
+.crumb .back{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:600;border:1px solid var(--line);background:var(--card);padding:6px 12px 6px 10px;margin-inline-end:8px;min-height:40px}
+.crumb .back:hover{border-color:var(--acc);background:var(--card)}
+.crumb .back kbd{font:inherit;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px}
+.crumb b{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;padding:0 8px;width:100%}
+.crumb i{color:var(--mute);font-style:normal}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:28px}
+.tile{position:relative;display:flex;flex-direction:column;gap:6px;text-align:start;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.tile::before{content:"";position:absolute;inset:0 0 auto;height:78px;background:var(--c);opacity:.14}
+.tile:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--c) 70%,transparent)}
+.tile:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tile svg{position:relative;width:64px;height:52px;margin-bottom:6px;filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 35%,transparent))}
+.tile strong{font-size:21px;font-weight:800;line-height:1.15}
+.tile small{font-size:14px;color:var(--mute)}
+.tile .subs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tile .subs span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.home h2{font-size:18px;font-weight:800;margin:0 0 12px}
+.recent{display:grid;gap:8px;margin:0 0 28px;padding:0;list-style:none}
+.recent button{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;min-height:56px}
+.recent button:hover{border-color:var(--acc)}
+.recent .ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--acc2);font-size:12px;font-weight:800;color:var(--acc)}
+.recent .tx{flex:1;display:flex;flex-direction:column}
+.recent .tx b{font-weight:600;line-height:1.25}
+.recent .tx small{color:var(--mute);font-size:13px}
+.recent .dt{flex:none;color:var(--mute);font-size:13px}
+.hello{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:24px}
+.hello p{margin:0;flex:1 1 260px;color:var(--mute)}
+.hello p b{color:var(--ink);display:block;font-size:18px}
+.prog{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.tile svg.rd{width:56px;height:56px}
+.apphead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.apphead b{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;flex:1}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav .fold{flex:none}nav button{width:auto;flex:none;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+.card img.pic{width:100%;aspect-ratio:3/4;background:var(--bg);display:block;object-fit:contain}
+.btn.del{color:#c2410c}
+#login{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:10;padding:20px}
+#login form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;display:grid;gap:14px;width:min(380px,100%)}
+#login h2{margin:0;font-size:26px;font-weight:800}
+#login p{margin:0;color:var(--mute)}
+#login input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+#login .btn{justify-content:center;background:var(--acc);border-color:var(--acc);color:#fff;min-height:44px;font-size:16px}
+#login .bad{color:#c2410c;min-height:1.5em}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <form id="lf">
+    <h2>Рабочая база</h2>
+    <p>Введите пароль, чтобы открыть материалы.</p>
+    <input id="pw" type="password" autocomplete="current-password" aria-label="Пароль" placeholder="Пароль" required>
+    <button class="btn" type="submit">Войти</button>
+    <div class="bad" id="lbad" role="alert"></div>
+  </form>
+</div>
+<header>
+  <div class="hrow"><h1>Рабочая база</h1><div class="app"><button class="btn ghost" id="logout">Выйти</button></div></div>
+  <div class="stats" id="stats"><div><b>—</b>загрузка…</div></div>
+</header>
+<div class="wrap">
+  <aside>
+    <h2>Папки</h2>
+    <nav id="tree"></nav>
+  </aside>
+  <main>
+    <div class="bar">
+      <input id="q" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск">
+      <select id="st" aria-label="Статус">
+        <option value="">Все</option>
+        <option value="new">Не опубликованы</option>
+        <option value="pub">Опубликованы</option>
+      </select>
+    </div>
+    <div class="crumb" id="crumb" role="navigation" aria-label="Путь"></div>
+    <div id="home"></div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+{
+  let items = [], folder = "", shown = [], loaded = false;
+  const RADAR = "https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeUrl = u => (typeof u === "string" && (u.startsWith("https://") || /^\/f\/[A-Za-z0-9_-]+\/[^/]+$/.test(u))) ? u : "";
+  const KINDS = { video: "Ролик", image: "Картинка", note: "Заметка", link: "Сайт", table: "Таблица", text: "Текст", file: "Файл", program: "Программа" };
+  const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), Math.min(5000, 1200 + t.length * 45)); };
+
+  const PALETTE = ["#ff7a45", "#14a89a", "#9146ff", "#e8a317", "#e8457a", "#3b82f6"];
+  const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c); };
+  const folderIcon = (c, open) => `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 9a5 5 0 0 1 5-5h13.5a5 5 0 0 1 3.6 1.5L30 9.5h25a5 5 0 0 1 5 5V43a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="${c}"/>`
+    + (open ? `<path d="M9 20.5a5 5 0 0 1 4.7-3.5H58a4 4 0 0 1 3.8 5.3l-6.3 21.9A5 5 0 0 1 50.7 48H9a5 5 0 0 1-4.8-6.4z" fill="color-mix(in srgb,${c} 62%,#fff)"/>`
+            : `<path d="M4 20a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="color-mix(in srgb,${c} 62%,#fff)"/>`) + `</svg>`;
+  const homeIcon = `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="var(--acc)"/></svg>`;
+  const radarIcon = (cls) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#e8492a"/><g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5"/></g><path d="M12 12V4.5A7.5 7.5 0 0 1 19.1 9.6z" fill="#fff" fill-opacity=".4"/><path d="M12 12l7.1-2.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.8" cy="7.4" r="1.4" fill="#fff"/></svg>`;
+  let colorOf = () => PALETTE[2];
+  const TYPE_ICON = {
+    video: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    image: '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8"/><path d="M5 18l5-5 3 3 2.5-2.5L19 17v1z"/>',
+    table: '<path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" fill="none" stroke="currentColor" stroke-width="2"/>',
+    text: '<path d="M6 3h8l4 4v14H6zM9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    program: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="2"/>',
+    note: '<path d="M5 4h14v12l-4 4H5zM15 20v-4h4" fill="none" stroke="currentColor" stroke-width="2"/>' };
+  const typeIcon = t => `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${TYPE_ICON[t] || TYPE_ICON.file}</svg>`;
+
+  /* ===== Данные с сервера ===== */
+  async function api(path, opt = {}) {
+    const r = await fetch(path, { credentials: "same-origin", ...opt, headers: { "content-type": "application/json", ...(opt.headers || {}) } });
+    if (r.status === 401) { showLogin(); throw new Error("login"); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Ошибка " + r.status);
+    return d;
+  }
+  async function load() {
+    try {
+      const d = await api("/api/items");
+      const sig = JSON.stringify(d.items);
+      if (sig === load.sig && loaded) return;        // ничего не изменилось — не перерисовываем (видео не прерывается)
+      load.sig = sig;
+      items = d.items.map(it => ({ ...it, _id: it.id }));
+      loaded = true; $("login").hidden = true;
+      tree(); render();
+    } catch (e) { if (e.message !== "login") $("stats").innerHTML = `<div><b>!</b>${esc(e.message === "Failed to fetch" ? "нет связи с сайтом" : e.message)}</div>`; }
+  }
+  function showLogin() { $("login").hidden = false; setTimeout(() => $("pw").focus(), 0); }
+  $("lf").addEventListener("submit", async e => {
+    e.preventDefault(); $("lbad").textContent = "";
+    const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: $("pw").value }) }).catch(() => null);
+    if (r?.ok) { $("pw").value = ""; load(); }
+    else $("lbad").textContent = r ? ((await r.json().catch(() => ({}))).error || "Не получилось войти") : "Нет связи с сайтом";
+  });
+  $("logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST" }).catch(() => {}); items = []; tree(); render(); showLogin(); });
+
+  // Папки: из путей материалов и из записей type:"folder" (пустые папки, порядок через order)
+  const content = () => items.filter(i => i.type !== "folder");
+  function folderPaths() {
+    const counts = {}, ord = {};
+    for (const it of items) {
+      const parts = String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean);
+      for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join(" / "); counts[k] = (counts[k] || 0) + (it.type === "folder" ? 0 : 1); }
+      if (it.type === "folder") ord[parts.join(" / ")] = it.order;
+    }
+    const key = k => k.split(" / ").map((p, i, a) => { const o = ord[a.slice(0, i + 1).join(" / ")]; return String(o ?? 999).padStart(4, "0") + "\u0000" + p; });
+    const keys = Object.keys(counts).sort((a, b) => { const x = key(a), y = key(b);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = x[i].localeCompare(y[i]); if (c) return c; } return x.length - y.length; });
+    const tops = keys.filter(k => !k.includes(" / "));
+    colorOf = k => PALETTE[Math.max(0, tops.indexOf(k.split(" / ")[0])) % PALETTE.length];
+    return { counts, keys };
+  }
+  // Сворачивание папок: раскрытые запоминаются на этом устройстве
+  const OPEN = "sklad-open-folders";
+  let opened; try { opened = new Set(JSON.parse(localStorage.getItem(OPEN)) || []); } catch { opened = new Set(); }
+  const saveOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...opened])); } catch {} };
+  function tree() {
+    const { counts, keys } = folderPaths();
+    const hasKids = k => keys.some(x => x.startsWith(k + " / "));
+    const visible = k => { const p = k.split(" / "); for (let i = 1; i < p.length; i++) if (!opened.has(p.slice(0, i).join(" / "))) return false; return true; };
+    $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" ? "on" : ""}" data-f=""><span class="nm">${homeIcon}Главная</span><span>${content().length}</span></button></div>` +
+      keys.filter(visible).map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop(), kids = hasKids(k), op = opened.has(k);
+        const tw = kids ? `<button class="tw" data-t="${esc(k)}" aria-expanded="${op}" aria-label="${op ? "Свернуть" : "Развернуть"} папку ${esc(name)}">${op ? "▾" : "▸"}</button>` : `<span class="sp"></span>`;
+        return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}"><span class="nm">${folderIcon(colorOf(k), folder === k || (kids && op)).replace("<svg ", '<svg class="fi" ')}${esc(name)}</span><span>${counts[k]}</span></button></div>`; }).join("");
+  }
+
+  const norm = it => String(it.folder || "Без папки").split("/").map(s => s.trim()).filter(Boolean).join(" / ");
+
+  function tileHtml(k, counts, keys) {
+    const name = k.split(" / ").pop(), c = colorOf(k), d = k.split(" / ").length;
+    const subs = keys.filter(x => x.startsWith(k + " / ") && x.split(" / ").length === d + 1).map(x => x.split(" / ").pop());
+    const inside = content().filter(it => norm(it) === k || norm(it).startsWith(k + " / "));
+    const v = inside.filter(i => i.type === "video").length, o = inside.length - v;
+    const what = !inside.length ? "пока пусто" : [v && plural(v, "ролик", "ролика", "роликов"), o && plural(o, "материал", "материала", "материалов")].filter(Boolean).join(" · ");
+    return `<button class="tile" style="--c:${c}" data-f="${esc(k)}">${folderIcon(c, false)}<strong>${esc(name)}</strong><small>${what}</small>
+      ${subs.length ? `<span class="subs">${subs.slice(0, 4).map(n => `<span>${esc(n)}</span>`).join("")}${subs.length > 4 ? `<span>+${subs.length - 4}</span>` : ""}</span>` : ""}</button>`;
+  }
+
+  function crumbs() {
+    const parts = folder ? folder.split(" / ") : [];
+    $("crumb").innerHTML = !parts.length ? `<b>Главная</b>` :
+      `<button class="back" data-f="${esc(parts.slice(0, -1).join(" / "))}" title="Назад (Esc)" aria-label="Назад, в ${esc(parts.length > 1 ? parts[parts.length - 2] : "Главная")}">← Назад <kbd>Esc</kbd></button>`
+      + `<button data-f="">Главная</button>` + parts.slice(0, -1).map((p, i) => `<i>›</i><button data-f="${esc(parts.slice(0, i + 1).join(" / "))}">${esc(p)}</button>`).join("")
+      + `<b>${esc(parts[parts.length - 1])}</b>`;
+  }
+
+  const bad = /[<>:"/\\|?*\u0000-\u001f]/g;
+  const cleanName = s => String(s || "").replace(bad, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 80) || "без названия";
+
+  function render() {
+    const q = $("q").value.trim().toLowerCase(), st = $("st").value, searching = !!(q || st);
+    const { counts, keys } = folderPaths();
+    const inScope = it => !folder || norm(it) === folder || norm(it).startsWith(folder + " / ");
+    const list = content().filter(it => inScope(it) &&
+      (!st || it.type === "video" && (st === "pub") === (it.status === "опубликовано")) &&
+      (!q || [it.title, it.caption, it.why, it.folder, it.fileName].join(" ").toLowerCase().includes(q)))
+      .sort((a, b) => norm(a).localeCompare(norm(b)) || (a.order ?? 0) - (b.order ?? 0));
+    shown = list;
+    crumbs();
+    const vids = items.filter(i => i.type === "video"), pub = vids.filter(i => i.status === "опубликовано").length;
+    if (loaded) $("stats").innerHTML = `<div><b>${vids.length}</b>роликов</div><div><b>${pub}</b>опубликовано</div><div><b>${vids.length - pub}</b>ждут публикации</div><div><b>${content().length - vids.length}</b>других материалов</div><div><b>${keys.length}</b>папок</div>`;
+
+    // плитки папок: на главной — основные, внутри папки — вложенные
+    const depth = folder ? folder.split(" / ").length : 0;
+    const kids = searching ? [] : keys.filter(k => k.split(" / ").length === depth + 1 && (!folder || k.startsWith(folder + " / ")));
+    let home = kids.length ? `<div class="tiles">${kids.map(k => tileHtml(k, counts, keys)).join("")}</div>` : "";
+    if (!folder && !searching) {
+      home = `<div class="home"><h2>Программы</h2></div><div class="tiles prog"><a class="tile" style="--c:#e8492a;text-decoration:none" href="${RADAR}" target="_blank" rel="noopener">${radarIcon("rd")}<strong>Радар заказов</strong><small>Заказы FL.ru и Kwork — открывается в Claude</small></a></div>` + (home ? `<div class="home"><h2>Папки</h2></div>` + home : "");
+      if (!content().length && loaded) home = `<div class="hello"><p><b>База пока пуста</b>Сюда попадают нарезки, картинки, таблицы, тексты, сайты и файлы программ — Claude спрашивает, в какую папку положить.</p></div>` + home;
+      const recent = content().slice().sort((a, b) => String(b.addedAt || "").localeCompare(String(a.addedAt || "")) || String(b.date || "").localeCompare(String(a.date || "")) || (a.order ?? 0) - (b.order ?? 0)).slice(0, 6);
+      if (recent.length) home += `<div class="home"><h2>Недавно добавлено</h2><ul class="recent">${recent.map(it => {
+        return `<li><button data-f="${esc(norm(it))}" data-open="${esc(it._id)}"><span class="ic" style="color:${colorOf(norm(it))};background:color-mix(in srgb,${colorOf(norm(it))} 15%,transparent)" title="${esc(KINDS[it.type] || "Материал")}">${typeIcon(it.type)}</span>
+          <span class="tx"><b>${esc(it.title || it.fileName || "Без названия")}</b><small>${esc(norm(it).split(" / ").slice(-3).join(" › "))}</small></span><span class="dt">${esc(it.addedAt || "")}</span></button></li>`; }).join("")}</ul></div>`;
+    }
+    $("home").innerHTML = home;
+
+    // карточки: в поиске — всё найденное, иначе — то, что лежит прямо в этой папке
+    const cards = searching ? list : folder ? list.filter(it => norm(it) === folder) : [];
+    if (!cards.length) {
+      $("grid").innerHTML = searching ? `<div class="empty">Ничего не найдено</div>` : (folder && !kids.length ? `<div class="empty">В этой папке пока пусто</div>` : "");
+      return;
+    }
+    $("grid").innerHTML = cards.map(it => {
+      const url = safeUrl(it.url), src = safeUrl(it.source), cover = safeUrl(it.cover);
+      const media = it.type === "video" && url ? `<video src="${esc(url)}"${cover ? ` poster="${esc(cover)}"` : ""} controls playsinline preload="metadata"></video>`
+        : it.type === "image" && url ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="pic" src="${esc(url)}" alt="${esc(it.title || it.fileName || "")}" loading="lazy"></a>` : "";
+      const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
+        src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
+      const isPub = it.status === "опубликовано", kind = KINDS[it.type] || "Материал";
+      const isLink = url.startsWith("https://");
+      const fileBtn = !url ? "" : isLink ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Открыть сайт</a>`
+        : `<a class="btn" href="${esc(url)}?dl=1" download="${esc(it.type === "video" ? cleanName(it.title || "ролик") + ".mp4" : it.fileName || "")}">Скачать</a>`;
+      return `<article class="card ${it.type === "note" ? "note" : ""}" data-id="${esc(it._id)}">${media}<div class="body">
+        ${it.type !== "video" ? `<span class="tag kind">${esc(kind)}${it.fileName ? " · " + esc(it.fileName) : ""}</span>` : ""}
+        <h3>${esc(it.title)}</h3>
+        ${meta ? `<div class="meta">${meta}</div>` : ""}
+        ${it.caption ? `<div class="cap">${esc(it.caption)}</div>` : ""}
+        ${it.why ? `<div class="why">${esc(it.why)}</div>` : ""}
+        <div class="row">
+          ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
+          ${it.caption ? `<button class="btn" data-copy="caption">${it.type === "video" ? "Копировать описание" : "Копировать текст"}</button>` : ""}
+          ${fileBtn}
+          ${cover ? `<a class="btn" href="${esc(cover)}?dl=1">Обложка</a>` : ""}
+          ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
+          <button class="btn del" data-del title="Удалить из базы">Удалить</button>
+        </div></div></article>`;
+    }).join("");
+  }
+
+  $("tree").addEventListener("click", e => {
+    const t = e.target.closest("[data-t]");
+    if (t) { const k = t.dataset.t; opened.has(k) ? opened.delete(k) : opened.add(k); saveOpen(); tree();
+      $("tree").querySelector(`[data-t="${CSS.escape(k)}"]`)?.focus(); return; }
+    const b = e.target.closest("[data-f]"); if (!b) return;
+    folder = b.dataset.f;
+    if (folder) { opened.add(folder); saveOpen(); }      // выбранная папка раскрывается
+    tree(); render(); });
+  const go = e => {
+    const b = e.target.closest("[data-f]"); if (!b) return; folder = b.dataset.f;
+    const parts = folder ? folder.split(" / ") : [];
+    parts.forEach((_, i) => opened.add(parts.slice(0, i + 1).join(" / ")));
+    saveOpen(); tree(); render();
+    const id = b.dataset.open; if (id) requestAnimationFrame(() => document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }));
+    else window.scrollTo({ top: 0 }); };
+  $("crumb").addEventListener("click", go);
+  $("home").addEventListener("click", go);
+  // Назад: на уровень выше. Esc делает то же (сначала очищает поиск, если в нём что-то есть)
+  const up = () => { folder = folder.includes(" / ") ? folder.slice(0, folder.lastIndexOf(" / ")) : ""; tree(); render(); window.scrollTo({ top: 0 }); };
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement || !$("login").hidden) return;
+    if ($("q").value || $("st").value) { $("q").value = ""; $("st").value = ""; render(); e.preventDefault(); return; }
+    if (e.target.closest?.("select")) return;
+    if (folder) { up(); e.preventDefault(); }
+  });
+  $("q").addEventListener("input", render);
+  $("st").addEventListener("change", render);
+  $("grid").addEventListener("click", async e => {
+    const card = e.target.closest(".card"); if (!card) return;
+    const it = items.find(i => i._id === card.dataset.id); if (!it) return;
+    const c = e.target.closest("[data-copy]");
+    if (c) { try { await navigator.clipboard.writeText(it[c.dataset.copy]); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите текст вручную"); } return; }
+    if (e.target.closest("[data-pub]")) {
+      const next = it.status === "опубликовано" ? "готово" : "опубликовано";
+      try { await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ status: next }) }); it.status = next; render(); }
+      catch (er) { if (er.message !== "login") toast("Не удалось сохранить: " + er.message); }
+      return;
+    }
+    if (e.target.closest("[data-del]")) {
+      if (!confirm(`Удалить «${it.title || it.fileName || "материал"}» из базы вместе с файлом?`)) return;
+      try { await api("/api/items/" + encodeURIComponent(it.id), { method: "DELETE" }); items = items.filter(x => x !== it); tree(); render(); toast("Удалено"); }
+      catch (er) { if (er.message !== "login") toast("Не удалось удалить: " + er.message); }
+    }
+  });
+
+  tree(); render();
+  load();
+  // новые материалы от Claude появляются сами
+  setInterval(() => { if (!document.hidden && $("login").hidden) load(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && $("login").hidden && loaded) load(); });
+}
+
+</script>
+</body>
+</html>
