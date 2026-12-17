@@ -275,8 +275,8 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         ${it.caption ? `<div class="cap">${esc(it.caption)}</div>` : ""}
         ${it.why ? `<div class="why">${esc(it.why)}</div>` : ""}
         <div class="row">
-          ${it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
-          ${it.caption ? `<button class="btn" data-copy="caption">${it.type === "video" ? "Копировать описание" : "Копировать текст"}</button>` : ""}
+          ${it.type === "video" && it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
+          ${it.type === "video" && it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
           ${fileBtn}
           ${cover ? `<a class="btn" href="${esc(cover)}" target="_blank" rel="noopener" download="${esc(cleanName(it.title || "обложка"))}.jpg">Обложка</a>` : ""}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
