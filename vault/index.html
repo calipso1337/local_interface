@@ -100,6 +100,16 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
 @media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;gap:6px}nav .fold{flex:none}nav button{width:auto;flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+#viewer{position:fixed;inset:0;z-index:30;background:rgba(10,8,14,.6);display:flex;padding:2vh 2vw}
+#viewer .box{flex:1;display:flex;flex-direction:column;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#viewer .vh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#viewer .vh b{flex:1 1 200px;font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewer .vb{flex:1;min-height:0;background:#fff;display:flex}
+#viewer .vb>*{flex:1;width:100%;height:100%;border:0;display:block}
+#viewer .vb img{object-fit:contain;background:#222}
+#viewer .vb pre{margin:0;padding:16px;white-space:pre-wrap;overflow:auto;color:#17151a;font:14px/1.5 ui-monospace,monospace}
+#viewer .vb .msg{display:grid;place-items:center;color:#6a6470;font-size:16px;padding:20px;text-align:center}
+.card img.pic{cursor:zoom-in}
 </style>
 </head>
 <body>
@@ -131,6 +141,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     </div>
   </main>
 </div>
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vt"><div class="box"><div class="vh"><b id="vt"></b><button class="btn" id="vdl">Скачать</button><button class="btn" id="vclose">Закрыть ✕ <kbd style="font:inherit;font-size:12px;opacity:.6">Esc</kbd></button></div><div class="vb" id="vb"></div></div></div>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -260,7 +271,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     $("grid").innerHTML = list2.map(it => {
       const url = safeUrl(it.url), src = safeUrl(it.source), cover = safeUrl(it.cover);
       const media = it.type === "video" && url ? `<video src="${esc(url)}"${cover ? ` poster="${esc(cover)}"` : ""} controls playsinline preload="metadata"></video>`
-        : it.type === "image" && url ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="pic" src="${esc(url)}" alt="${esc(it.title || it.fileName || "")}" loading="lazy"></a>` : "";
+        : it.type === "image" && url ? `<img class="pic" data-view src="${esc(url)}" alt="${esc(it.title || it.fileName || "")}" loading="lazy">` : "";
       const meta = [it.channel && esc(it.channel), it.date && esc(it.date), it.duration && esc(it.duration) + " с",
         src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(it.timecode || "источник")}</a>` : (it.timecode ? esc(it.timecode) : "")].filter(Boolean).join(" · ");
       const isPub = it.status === "опубликовано", kind = KINDS[it.type] || "Материал";
@@ -277,6 +288,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         <div class="row">
           ${it.type === "video" && it.title ? `<button class="btn" data-copy="title">Копировать заголовок</button>` : ""}
           ${it.type === "video" && it.caption ? `<button class="btn" data-copy="caption">Копировать описание</button>` : ""}
+          ${viewKind(it) ? `<button class="btn" data-view>Открыть</button>` : ""}
           ${fileBtn}
           ${cover ? `<a class="btn" href="${esc(cover)}" target="_blank" rel="noopener" download="${esc(cleanName(it.title || "обложка"))}.jpg">Обложка</a>` : ""}
           ${it.type === "video" ? `<button class="btn ${isPub ? "pub" : ""}" data-pub>${isPub ? "Опубликовано ✓" : "Отметить опубликованным"}</button>` : ""}
@@ -305,6 +317,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   // Назад: на уровень выше. Esc делает то же (сначала очищает поиск, если в нём что-то есть)
   const up = () => { folder = folder.includes(" / ") ? folder.slice(0, folder.lastIndexOf(" / ")) : ""; tree(); render(); window.scrollTo({ top: 0 }); };
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && closeViewer()) { e.preventDefault(); return; }
     if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement) return;
     if (view) { view = ""; tree(); render(); e.preventDefault(); return; }
     if ($("q").value || $("st").value) { $("q").value = ""; $("st").value = ""; render(); e.preventDefault(); return; }
@@ -318,6 +331,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const card = e.target.closest(".card"); if (!card) return;
     const it = items.find(i => i._id === card.dataset.id); if (!it) return;
     const c = e.target.closest("[data-copy]");
+    if (e.target.closest("[data-view]")) { openViewer(it); return; }
     if (c) { try { await navigator.clipboard.writeText(it[c.dataset.copy]); toast("Скопировано"); } catch { toast("Не удалось скопировать — выделите текст вручную"); } return; }
     if (e.target.closest("[data-save]")) { const b = e.target.closest("[data-save]"); b.disabled = true; const label = b.textContent;
       try {
@@ -462,6 +476,51 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     if (desk?.install) offer(await desk.install.state().catch(() => "unavailable"));
   }
   appInit();
+
+  /* ===== Просмотр файла прямо в базе ===== */
+  const extOf = it => String(it.fileName || "").split(".").pop().toLowerCase();
+  function viewKind(it) {
+    if (it.type === "video" || it.type === "link" || it.type === "note" || !safeUrl(it.url)) return "";
+    if (safeUrl(it.view)) return "html";
+    const e = extOf(it);
+    if (e === "html" || e === "htm") return "html";
+    if (e === "pdf") return "pdf";
+    if (it.type === "image" || ["png", "jpg", "jpeg", "gif", "webp"].includes(e)) return "img";
+    if (["txt", "md", "csv", "tsv", "json", "py", "js", "css", "xml", "log", "srt"].includes(e)) return "text";
+    return "";
+  }
+  let viewing = null, viewUrl = "";
+  async function openViewer(it) {
+    const kind = viewKind(it); if (!kind) return;
+    viewing = it; $("vt").textContent = it.title || it.fileName || "Файл";
+    const vb = $("vb"); vb.innerHTML = `<div class="msg">Открываю…</div>`;
+    $("viewer").hidden = false; document.body.style.overflow = "hidden"; $("vclose").focus();
+    
+    const src = safeUrl(it.view) || safeUrl(it.url);
+    try {
+      if (kind === "img") { vb.innerHTML = `<img src="${esc(src)}" alt="${esc(it.title || "")}">`; return; }
+      const r = await fetch(src); if (!r.ok) throw 0;
+      if (viewing !== it) return;
+      if (kind === "html") {
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-modals");   // чужая страница не получает доступ к базе
+        f.title = it.title || "Файл"; f.srcdoc = await r.text(); vb.replaceChildren(f);
+      } else if (kind === "pdf") {
+        viewUrl = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "application/pdf" }));
+        const f = document.createElement("iframe"); f.title = it.title || "PDF"; f.src = viewUrl; vb.replaceChildren(f);
+      } else { const p = document.createElement("pre"); p.textContent = await r.text(); vb.replaceChildren(p); }
+    } catch { vb.innerHTML = `<div class="msg">Не получилось открыть файл здесь — скачайте его кнопкой «Скачать».</div>`; }
+  }
+  function closeViewer() {
+    if ($("viewer").hidden) return false;
+    $("viewer").hidden = true; $("vb").innerHTML = ""; document.body.style.overflow = "";
+    if (viewUrl) { URL.revokeObjectURL(viewUrl); viewUrl = ""; }
+    const back = viewing && document.querySelector(`.card[data-id="${CSS.escape(viewing._id)}"] [data-view]`); viewing = null; back?.focus();
+    return true;
+  }
+  $("vclose").addEventListener("click", closeViewer);
+  $("viewer").addEventListener("click", e => { if (e.target === $("viewer")) closeViewer(); });
+  $("vdl").addEventListener("click", () => { if (viewing) document.querySelector(`.card[data-id="${CSS.escape(viewing._id)}"] [data-save], .card[data-id="${CSS.escape(viewing._id)}"] a.btn[download]`)?.click(); });
 
   tree(); render();
   $("stats").innerHTML = "<div><b>—</b>загрузка…</div>";
