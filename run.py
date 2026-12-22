@@ -84,7 +84,8 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
         cands = []
         for p in picks:
             c = {"kind": "pick", "start": float(p["start"]), "end": float(p["end"]),
-                 "title": p["title"], "why": [p.get("why", "")], "cover": p.get("cover")}
+                 "title": p["title"], "why": [p.get("why", "")], "cover": p.get("cover"),
+                 "cam": p.get("cam")}
             clip = next((x for x in clips if x["slug"] == p.get("clip")), None)
             if clip:
                 c.update(kind="clip", clip=clip)
@@ -141,6 +142,11 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
     return f"ok {len(made)}"
 
 
+def manual_cam(cam: list) -> dict:
+    x, y, w, h = cam
+    return {"mode": "split", "cam": cam, "face": [x + w * 0.38, y + h * 0.2, w * 0.24, h * 0.35]}
+
+
 def make_cover_only(c, n, pl, lay, work, out_dir):
     """Обложка к готовому ролику NN.mp4 (тот же момент и раскладка, без пересборки видео)."""
     tmp = work / f"c{n:02d}"
@@ -151,6 +157,8 @@ def make_cover_only(c, n, pl, lay, work, out_dir):
         sw, sh = render.probe(src)
         frames = [layout.frame_at(src, off + dur * k, tmp / f"frame{i}.png") for i, k in enumerate((0.2, 0.5, 0.8))]
         ml = layout.moment_layout(frames, lay)
+        if c.get("cam"):
+            ml = manual_cam(c["cam"])
         blur = list(lay.get("blur") or [])
         if lay.get("logos"):
             blur += render.find_logos(src, off, dur, lay["logos"], sw, sh)
@@ -205,6 +213,8 @@ def make_one(c, n, pl, lay, work, out_dir):
 
     frames = [layout.frame_at(src, off + dur * k, tmp / f"frame{i}.png") for i, k in enumerate((0.2, 0.5, 0.8))]
     ml = layout.moment_layout(frames, lay)
+    if c.get("cam"):  # рамка вебки задана руками в picks.json (автоматика ошиблась)
+        ml = manual_cam(c["cam"])
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
     render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
