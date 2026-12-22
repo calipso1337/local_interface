@@ -136,8 +136,9 @@ def big_face(frames):
 
 
 def game_is_blank(frames, cam) -> bool:
-    """Центр кадра без деталей (пустой/размытый экран, заставка) — игры нет."""
-    vals = []
+    """Центр кадра без деталей и без движения (пустой/размытый экран, заставка) — игры нет.
+    Тёмная игра тоже бывает без деталей (хоррор, смаз от движения), но картинка в ней меняется."""
+    vals, rois = [], []
     for im in frames:
         if im is None:
             continue
@@ -151,7 +152,11 @@ def game_is_blank(frames, cam) -> bool:
         roi = g[int(H * 0.15):int(H * 0.85), x0:x1]
         if roi.size:
             vals.append(cv2.Laplacian(roi, cv2.CV_64F).var())
-    return bool(vals) and float(np.median(vals)) < 25
+            rois.append(cv2.resize(roi, (160, 90)).astype(np.float32))
+    if not vals or float(np.median(vals)) >= 25:
+        return False
+    motion = max((float(np.abs(a - b).mean()) for a, b in zip(rois, rois[1:])), default=0.0)
+    return motion < 3
 
 
 def load() -> dict:
