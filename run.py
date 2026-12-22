@@ -172,7 +172,10 @@ def make_one(c, n, pl, lay, work, out_dir):
     tmp = work / f"m{n:02d}"
     tmp.mkdir(exist_ok=True)
     src = None
-    if c["kind"] == "clip" and c.get("clip"):
+    cl = c.get("clip")
+    fits = bool(cl) and c["start"] >= float(cl["videoOffsetSeconds"]) - 0.5 and \
+        c["end"] <= float(cl["videoOffsetSeconds"]) + float(cl.get("durationSeconds") or 0) + 0.5
+    if c["kind"] == "clip" and cl and fits:  # клип короче момента — берём запись, иначе ролик обрежется
         try:
             src = tmp / "clip.mp4"
             twitch.download(f"https://clips.twitch.tv/{c['clip']['slug']}", str(src),
