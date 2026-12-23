@@ -23,6 +23,9 @@ header h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:8
 aside h2,.bar h2{font-size:13px;color:var(--mute);font-weight:600;margin:0 0 8px}
 nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px}
 nav button span{color:var(--mute);font-size:14px}
+nav a.fb{display:flex;justify-content:space-between;gap:8px;color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;min-height:40px}
+nav a.fb:hover{background:var(--acc2)}
+nav a.fb:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 nav button.on{background:var(--acc2);font-weight:600}
 nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
@@ -211,7 +214,9 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const hasKids = k => keys.some(x => x.startsWith(k + " / "));
     const visible = k => { const p = k.split(" / "); for (let i = 1; i < p.length; i++) if (!opened.has(p.slice(0, i).join(" / "))) return false; return true; };
     $("tree").innerHTML = `<div class="fold"><span class="sp"></span><button class="fb ${folder === "" && !view ? "on" : ""}" data-f=""><span class="nm">${homeIcon}Главная</span><span>${content().length}</span></button></div>` +
-      `<div class="fold"><span class="sp"></span><button class="fb ${view === "radar" ? "on" : ""}" data-app="radar"><span class="nm">${radarIcon("fi")}Радар заказов</span></button></div>` +
+      (desk?.fs   // в установленной программе встраивание не работает — радар открывается ссылкой
+        ? `<div class="fold"><span class="sp"></span><a class="fb" href="${RADAR}" target="_blank" rel="noopener"><span class="nm">${radarIcon("fi")}Радар заказов</span><span>↗</span></a></div>`
+        : `<div class="fold"><span class="sp"></span><button class="fb ${view === "radar" ? "on" : ""}" data-app="radar"><span class="nm">${radarIcon("fi")}Радар заказов</span></button></div>`) +
       keys.filter(visible).map(k => { const d = k.split(" / ").length - 1, name = k.split(" / ").pop(), kids = hasKids(k), op = opened.has(k);
         const tw = kids ? `<button class="tw" data-t="${esc(k)}" aria-expanded="${op}" aria-label="${op ? "Свернуть" : "Развернуть"} папку ${esc(name)}">${op ? "▾" : "▸"}</button>` : `<span class="sp"></span>`;
         return `<div class="fold" style="padding-inline-start:${d * 14}px">${tw}<button class="fb ${folder === k ? "on" : ""}" data-f="${esc(k)}"><span class="nm">${folderIcon(colorOf(k), folder === k || (kids && op)).replace("<svg ", '<svg class="fi" ')}${esc(name)}</span><span>${counts[k]}</span></button></div>`; }).join("");
@@ -261,7 +266,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     const kids = searching ? [] : keys.filter(k => k.split(" / ").length === depth + 1 && (!folder || k.startsWith(folder + " / ")));
     let home = kids.length ? `<div class="tiles">${kids.map(k => tileHtml(k, counts, keys)).join("")}</div>` : "";
     if (!folder && !searching) {
-      home = `<div class="home"><h2>Программы</h2></div><div class="tiles prog"><button class="tile" style="--c:#e8492a" data-app="radar">${radarIcon("rd")}<strong>Радар заказов</strong><small>Заказы FL.ru и Kwork, контакты заказчиков</small></button></div>` + (home ? `<div class="home"><h2>Папки</h2></div>` + home : "");
+      home = `<div class="home"><h2>Программы</h2></div><div class="tiles prog">${desk?.fs ? `<a class="tile" style="--c:#e8492a;text-decoration:none" href="${RADAR}" target="_blank" rel="noopener">${radarIcon("rd")}<strong>Радар заказов ↗</strong><small>Откроется в отдельном окне</small></a>` : `<button class="tile" style="--c:#e8492a" data-app="radar">${radarIcon("rd")}<strong>Радар заказов</strong><small>Заказы FL.ru и Kwork, контакты заказчиков</small></button>`}</div>` + (home ? `<div class="home"><h2>Папки</h2></div>` + home : "");
       if (!content().length && loaded) home = `<div class="hello"><p><b>База пока пуста</b>Сюда попадают нарезки, таблицы, тексты, сайты и файлы программ — Claude спрашивает, в какую папку положить.</p></div>` + home;
       const recent = content().slice().sort((a, b) => String(b.addedAt || "").localeCompare(String(a.addedAt || "")) || String(b.date || "").localeCompare(String(a.date || "")) || (a.order ?? 0) - (b.order ?? 0)).slice(0, 6);
       if (recent.length) home += `<div class="home"><h2>Недавно добавлено</h2><ul class="recent">${recent.map(it => {
@@ -472,7 +477,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
         if (r && (r.notifications === "denied" || r["menu-bar"] === "denied")) desk.permissions.manage().catch(() => {});
         appUpdate();
       };
-      render(); appUpdate();
+      tree(); render(); appUpdate();
       return;
     }
     const offer = async st => {
