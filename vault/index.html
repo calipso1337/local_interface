@@ -137,6 +137,7 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
     <div class="grid" id="grid"></div>
     <div id="appview" hidden>
       <div class="apphead"><button class="btn" id="appback">← Назад</button><b>Радар заказов</b><a class="btn" href="https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w" target="_blank" rel="noopener">Открыть отдельно</a></div>
+      <div class="hello" id="radarNote" hidden><p><b>Радар не открылся внутри базы</b>В этом окне Claude не даёт встроить другую программу<span id="radarWhy"></span>. Нажмите «Открыть отдельно» — радар откроется в своём окне. В браузере на claude.ai он обычно показывается прямо здесь.</p></div>
       <div id="radarEmbed" title="Радар заказов"><a href="https://claude.ai/artifact/2jEUrCv3V9955cxgB9km1w">Открыть «Радар заказов»</a> — заказы с FL.ru и Kwork, контакты заказчиков и статусы откликов.</div>
     </div>
   </main>
@@ -150,7 +151,15 @@ nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-vis
   const radarIcon = (cls, w) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"${w ? ` width="${w}" height="${w}"` : ""}><rect width="24" height="24" rx="6" fill="#e8492a"/><g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5"/></g><path d="M12 12V4.5A7.5 7.5 0 0 1 19.1 9.6z" fill="#fff" fill-opacity=".4"/><path d="M12 12l7.1-2.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.8" cy="7.4" r="1.4" fill="#fff"/></svg>`;
   async function showRadar() {
     if (embedded) return; embedded = true;
-    try { const embed = await window.claude?.use?.("embed"); await embed?.render?.($("radarEmbed"), { server: "Artifacts", tool: "render_artifact", input: { slug: RADAR } }); } catch {}
+    // Встроенный показ работает не везде: где его нет, объясняем и даём открыть радар отдельно
+    const fail = why => { $("radarNote").hidden = false; $("radarWhy").textContent = why ? " (" + why + ")" : ""; };
+    let embed = null; try { embed = await window.claude?.use?.("embed"); } catch {}
+    if (!embed?.render) { fail("здесь встраивание недоступно"); return; }
+    try {
+      const h = await embed.render($("radarEmbed"), { server: "Artifacts", tool: "render_artifact", input: { slug: RADAR } });
+      const on = st => { if (st?.status === "fallback" || st?.status === "blocked") fail(st.reason ? String(st.reason) : ""); else if (st?.status === "live") $("radarNote").hidden = true; };
+      on({ status: h?.status }); h?.onStatus?.(on);
+    } catch (e) { fail(String(e?.message || e || "")); }
   }
   const openApp = name => { view = name; tree(); render(); window.scrollTo({ top: 0 }); };
   const $ = id => document.getElementById(id);
