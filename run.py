@@ -85,7 +85,8 @@ def process(channel: str, vod: dict, mode: str = "auto") -> str:
         for p in picks:
             c = {"kind": "pick", "start": float(p["start"]), "end": float(p["end"]),
                  "title": p["title"], "why": [p.get("why", "")], "cover": p.get("cover"),
-                 "cam": p.get("cam")}
+                 "cam": p.get("cam"), "hook": p.get("hook"), "pops": p.get("pops"),
+                 "cuts": p.get("cuts", True)}
             clip = next((x for x in clips if x["slug"] == p.get("clip")), None)
             if clip:
                 c.update(kind="clip", clip=clip)
@@ -220,11 +221,14 @@ def make_one(c, n, pl, lay, work, out_dir):
         ml = manual_cam(c["cam"])
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
-    render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
-                  blur=lay.get("blur"), logos=lay.get("logos"),
-                  cover_t=c.get("cover"))
+    rel = lambda x: float(x) - c["start"]   # в picks.json — секунды записи, в монтаже — от начала момента
+    hook = [rel(c["hook"][0]), rel(c["hook"][1])] if c.get("hook") else None
+    pops = [[rel(t_), txt] for t_, txt in c.get("pops") or []]
+    final = render.render(src, off, dur, mode, ml.get("cam"), ml.get("face"), sw, sh, title, subs, out,
+                          blur=lay.get("blur"), logos=lay.get("logos"), cover_t=c.get("cover"),
+                          segments=t["segments"], hook=hook, pops=pops, cuts=c.get("cuts", True))
     shutil.rmtree(tmp, ignore_errors=True)
-    return {"n": n, "start": c["start"], "end": c["end"], "title": title, "dur": dur,
+    return {"n": n, "start": c["start"], "end": c["end"], "title": title, "dur": final,
             "why": c["why"], "kind": c["kind"], "mode": mode, "quote": text[:160]}
 
 
@@ -258,11 +262,13 @@ def write_plan(work, channel, vod, cands, tr, n=30):
     L = [f"# План: {channel} — {vod['createdAt'][:10]} — «{vod['title']}»", "",
          f"Запись {vod['id']}, длина {fmt_t(vod['lengthSeconds'])}. Ниже {len(picked)} кандидатов "
          "(по признакам: клипы, смех, крик, споры, донаты). Текст распознан автоматически — с ошибками.",
-         "", "Нужно: выбрать до 8 самых смешных/ярких моментов (20–45 с, не ближе 60 с друг к другу),",
-         "уточнить границы по таймкодам фраз, придумать заголовок до 6 слов по смыслу и",
-         "записать picks.json рядом с этим файлом:", "",
+         "", "Нужно: выбрать до 8 самых смешных/ярких моментов (готовый ролик 15–35 с, паузы вырежутся сами;",
+         "не ближе 60 с друг к другу), начинать сразу с сути, без долгой подводки; придумать заголовок",
+         "до 6 слов по смыслу; hook — 1–3 с самой смешной фразы/реакции (покажется в начале тизером);",
+         "pops — 1–3 надписи-реакции (2–3 слова) в смешные секунды, с наездом камеры. Записать picks.json:", "",
          '```json\n[{"start": 1234.5, "end": 1268.0, "title": "ЛЁХА ПРОИГРАЛ СПОР ЧАТУ", '
-         '"why": "почему смешно", "clip": "slug клипа или null"}]\n```', ""]
+         '"why": "почему смешно", "clip": "slug клипа или null",\n  "hook": [1262.0, 1264.5], '
+         '"pops": [[1250.0, "ЧТО?!"], [1263.0, "ПРОВАЛ"]]}]\n```', ""]
     for i, c in enumerate(picked, 1):
         L.append(f"## {i}. {fmt_t(c['start'])}–{fmt_t(c['end'])} ({c['end'] - c['start']:.0f} с), "
                  f"{c['kind']}, оценка {c['score']:.1f}")
