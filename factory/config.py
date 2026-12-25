@@ -14,7 +14,7 @@ LAYOUT = ROOT / "layout.json"
 FONTS = ROOT / "fonts"
 
 # --- выбор моментов ---
-N_MOMENTS = 8            # сколько роликов с одной записи
+N_MOMENTS = int(os.environ.get("N_MOMENTS", 8))  # сколько роликов с одной записи
 MIN_LEN, MAX_LEN = 20, 45  # длина ролика, секунды
 MIN_GAP = 60             # моменты не ближе друг к другу, секунды
 SKIP_START = 120         # первые минуты эфира обычно заставка
@@ -29,3 +29,4 @@ WHISPER_THREADS = os.cpu_count() or 4
 W, H, FPS = 1080, 1920, 30
 FONT_NAME = "Montserrat ExtraBold"
 TITLE_SIZE, SUB_SIZE = 84, 76
+CENSOR = bool(os.environ.get("CENSOR"))  # мат в субтитрах -> «б***»

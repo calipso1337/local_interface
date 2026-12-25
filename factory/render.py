@@ -31,6 +31,15 @@ def chunks(segments, max_words=4, max_chars=24):
              "text": " ".join(x["word"] for x in c)} for c in out]
 
 
+MAT_RE = re.compile(r"бля|пизд|хуй|хуя|хуе|хуё|ху[её]в|еба|ёба|еби|ёб|сук[аи]|нахер|пидор|пидр|залуп|муда|мудак|гандон|шлюх", re.I)
+
+
+def censor(text: str) -> str:
+    """Мат -> первая буква и звёздочки."""
+    return re.sub(r"[\w-]+", lambda m: m.group(0)[0].upper() + "*" * (len(m.group(0)) - 1)
+                  if MAT_RE.search(m.group(0)) else m.group(0), text)
+
+
 def even_chunks(segments, max_words=4):
     """Для перевода: таймкодов слов нет — делим фразу равномерно по её времени."""
     out = []
@@ -138,6 +147,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for s in subs:
         if s["end"] <= 0 or s["start"] >= dur:
             continue
+        if config.CENSOR:
+            s = dict(s, text=censor(s["text"]))
         lines.append(f"Dialogue: 0,{ass_time(s['start'])},{ass_time(min(dur, s['end']))},Sub,,0,0,0,,"
                      f"{{\\pos({W // 2},{sub_y})\\fscx105\\fscy105\\t(0,90,\\fscx100\\fscy100)}}{esc(s['text'])}")
     pop_y = title_y + 190 if title_y < H // 2 else title_y - 220
