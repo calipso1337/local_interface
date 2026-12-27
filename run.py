@@ -160,6 +160,8 @@ def make_cover_only(c, n, pl, lay, work, out_dir):
         ml = layout.moment_layout(frames, lay)
         if c.get("cam"):
             ml = manual_cam(c["cam"])
+        if c.get("fullcam"):  # вебка на весь кадр, а автоматика нашла «маленькую»
+            ml = {"mode": "fullcam", "cam": [0, 0, 1, 1], "face": layout.big_face(frames)}
         blur = list(lay.get("blur") or [])
         if lay.get("logos"):
             blur += render.find_logos(src, off, dur, lay["logos"], sw, sh)
@@ -219,6 +221,8 @@ def make_one(c, n, pl, lay, work, out_dir):
     ml = layout.moment_layout(frames, lay)
     if c.get("cam"):  # рамка вебки задана руками в picks.json (автоматика ошиблась)
         ml = manual_cam(c["cam"])
+    if c.get("fullcam"):  # вебка на весь кадр, а автоматика нашла «маленькую»
+        ml = {"mode": "fullcam", "cam": [0, 0, 1, 1], "face": layout.big_face(frames)}
     mode = ml["mode"]
     out = out_dir / f"{n:02d}.mp4"
     rel = lambda x: float(x) - c["start"]   # в picks.json — секунды записи, в монтаже — от начала момента
